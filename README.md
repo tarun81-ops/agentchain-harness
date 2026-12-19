@@ -46,6 +46,16 @@ The harness never imports anything Nemotron-specific: it only calls `chat(messag
 mechanisms can be evaluated on their own. Model ID, sampling, seed, reasoning effort and limits are identical for both
 modes; NVIDIA's API requires temperature in (0, 1], so the default is NVIDIA's recommended 1.0 / top_p 0.95 with seed 42.
 
+## Project Evaluation
+
+- **Problem Understanding** — Targets a concrete reliability problem: tool-using agents can repeat actions after timeouts, lose track of changed requirements, or claim success without evidence.
+- **Innovation & Creativity** — Adds an execution harness between the model and tools, with a pinned goal ledger, duplicate-action guards, recovery checks, and evidence-based completion verification.
+- **Working Prototype** — Includes a dashboard for connecting model providers, submitting tasks, monitoring live runs, and reviewing results. Run locally with `python -m web.server`.
+- **Technical Implementation** — Keeps the harness independent of the model client and evaluates it against a baseline with the same model, tools, tasks, and limits. The simulator and scorer provide repeatable, ground-truth checks.
+- **Practical Impact & Feasibility** — Helps reduce duplicate side effects and unverified completion in workflows involving bookings, budgets, email, and calendars. Provider API keys are encrypted at rest; the Python API must be hosted separately from the static Vercel frontend.
+- **Presentation & Demonstration** — Use the live dashboard to submit a task, observe agent and harness actions, inspect the checklist and usage, then review the final result. The demo event task showcases recovery from tool failures and changing requirements.
+- **Development Process & AI Transparency** — The repository includes tests, simulator fixtures, scoring logic, and a baseline for reproducible comparisons. Model usage is explicit, and the harness's contribution is measured separately from the underlying model.
+
 ## Setup (PowerShell)
 ```powershell
 python -m venv .venv
@@ -70,7 +80,7 @@ python -m web.server            # -> http://127.0.0.1:8000 (or set PORT)
 ```
 The Harness dashboard lets you connect OpenAI, Anthropic, Google Gemini, or an OpenAI-compatible provider; submit tasks to the existing simulator-backed agent; follow live execution events; and inspect checklists, usage, and run results. Provider keys are encrypted at rest and are never returned to the browser.
 
-Deploy the frontend as a static Vercel project with **Root Directory** set to `web/app`, **Include files outside the root directory** disabled, **Framework Preset** set to **Other**, and the **Build Command** override enabled but left empty. The app has no frontend build step; its `vercel.json` explicitly selects Vercel's static "Other" preset. Keeping the deployment root scoped to `web/app` prevents Vercel from detecting the repository-level Python `requirements.txt` and trying to load the agent backend as a Python web application. The original repository-root Vercel config is intentionally removed; the frontend's deployment config lives beside its `index.html`.
+Deploy the frontend as a static Vercel project with **Root Directory** set to the repository root (`.`) and **Framework Preset** set to **Other**. The root `vercel.json` explicitly selects Vercel's static "Other" preset, skips dependency installation and building (the frontend is plain HTML/CSS/JavaScript), and publishes `web/app` as the output directory. Keeping this config at the repository root ensures Vercel reads it before interpreting the root `requirements.txt` as a Python app. Do not set the Vercel Root Directory to `web/app`; the deployment config and output directory are defined relative to the repository root.
 
 The Python API (`python -m web.server`) must be hosted separately; configure the frontend with `?api=https://your-backend.example.com` to connect it. The API server uses in-memory live-run state and local encrypted key/run files, so deploy it on a persistent host and restrict access appropriately rather than exposing the development server directly.
 
