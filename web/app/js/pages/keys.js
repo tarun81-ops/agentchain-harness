@@ -9,12 +9,6 @@ const STATUS = {
   not_connected: { label: "Not connected", cls: "muted", dot: "muted" },
 };
 
-function providerLetter(name) {
-  if (name.startsWith("OpenAI-compatible")) return "↗";
-  if (name.startsWith("NVIDIA")) return "N";
-  return name.trim().charAt(0).toUpperCase();
-}
-
 function statusCell(p) {
   const s = STATUS[p.status] || STATUS.not_connected;
   let detail = "";
@@ -42,7 +36,7 @@ export function renderKeys(view, ctx) {
   const rows = providers.map(p => {
     const actions = h("div", { class: "action-cell" });
     if (p.connected) {
-      const testBtn = h("button", { class: "link-btn", type: "button", text: "Test" });
+      const testBtn = h("button", { class: "cell-btn", type: "button", text: "Test" });
       testBtn.onclick = async () => {
         testBtn.disabled = true; testBtn.textContent = "Testing…";
         try {
@@ -56,7 +50,7 @@ export function renderKeys(view, ctx) {
       actions.append(testBtn);
       if (!p.built_in) {
         let armed = false, timer = null;
-        const rm = h("button", { class: "link-btn danger-link", type: "button", text: "Remove" });
+        const rm = h("button", { class: "cell-btn", type: "button", text: "Remove" });
         rm.onclick = async () => {
           if (!armed) {
             armed = true; rm.textContent = "Confirm remove";
@@ -75,7 +69,7 @@ export function renderKeys(view, ctx) {
         actions.append(rm);
       }
     } else {
-      const add = h("button", { class: "link-btn", type: "button", text: "Add key" });
+      const add = h("button", { class: "cell-btn", type: "button", text: "Add" });
       add.onclick = () => {
         form.provider = p.id;
         form.model = catalog[p.id]?.default_model || "";
@@ -89,8 +83,7 @@ export function renderKeys(view, ctx) {
       actions.append(add);
     }
     return h("tr", {},
-      h("td", {}, h("div", { class: "provider-cell" },
-        h("span", { class: "provider-avatar", text: providerLetter(p.name) }), p.name)),
+      h("td", { class: "provider-cell", text: p.name }),
       h("td", {}, h("span", { class: "key-mask", text: p.key || "—" })),
       h("td", {}, p.default_model ? h("span", { class: "mono", text: p.default_model }) : h("span", { class: "muted", text: "—" })),
       h("td", {}, statusCell(p)),
@@ -100,7 +93,8 @@ export function renderKeys(view, ctx) {
   const table = h("div", { class: "table-card" },
     h("div", { class: "table-scroll" },
       h("table", {},
-        h("thead", {}, h("tr", {}, ...["Provider", "Key", "Default Model", "Status", "Action"].map(t => h("th", { text: t })))),
+        h("thead", {}, h("tr", {}, ...["Provider", "Key", "Default model", "Status"].map(t => h("th", { text: t })),
+          h("th", {}, h("span", { class: "sr", text: "Action" })))),
         h("tbody", {}, ...(rows.length ? rows : [h("tr", {}, h("td", { colspan: 5, class: "empty-state", text: "No providers available." }))])))));
 
   // ---- add key form ----
@@ -153,7 +147,7 @@ export function renderKeys(view, ctx) {
     };
   }
 
-  const testBtn = h("button", { class: "btn ghost", type: "button" }, icon("refresh", 14), "Test Connection");
+  const testBtn = h("button", { class: "btn ghost", type: "button" }, "Test connection");
   testBtn.onclick = async () => {
     const body = payload();
     if (!body.api_key) { setStatus("Enter an API key to test.", "error"); keyInput.focus(); return; }
@@ -167,7 +161,7 @@ export function renderKeys(view, ctx) {
     finally { testBtn.disabled = false; }
   };
 
-  const saveBtn = h("button", { class: "btn", type: "button" }, "Save Key");
+  const saveBtn = h("button", { class: "btn", type: "button" }, "Save key");
   saveBtn.onclick = async () => {
     const body = payload();
     if (!body.api_key) { setStatus("Enter an API key to save.", "error"); keyInput.focus(); return; }
@@ -180,23 +174,25 @@ export function renderKeys(view, ctx) {
     } catch (e) { setStatus(e.message, "error"); saveBtn.disabled = false; }
   };
 
-  const addSection = h("div", { id: "add-key" },
-    h("h2", { class: "section-title", text: "Add a Key" }),
-    h("div", { class: "add-key" },
-      h("div", { class: "form-grid" },
-        h("div", { class: "field" }, h("label", { for: "key-provider", text: "Provider" }), providerSelect),
-        h("div", { class: "field" }, h("label", { for: "key-model", text: "Default Model" }), modelInput, datalist),
-        h("div", { class: "field" }, h("label", { for: "key-input", text: "API Key" }), keyInput),
-        baseField),
-      h("div", { class: "form-actions" }, testBtn, saveBtn, formStatus),
-      h("div", { class: "security-note" }, icon("lock", 13), "Encrypted, used only for your runs, never shown again.")));
+  const addSection = h("section", { id: "add-key", class: "add-key" },
+    h("h2", { class: "section-title", text: "Add a key" }),
+    h("div", { class: "form-grid" },
+      h("div", { class: "field" }, h("label", { for: "key-provider", text: "Provider" }), providerSelect),
+      h("div", { class: "field" }, h("label", { for: "key-model", text: "Default model" }), modelInput, datalist),
+      baseField),
+    h("div", { class: "field" }, h("label", { for: "key-input", text: "API key" }), keyInput),
+    h("div", { class: "form-actions" },
+      h("span", { class: "security-note" }, icon("lock", 14), "Encrypted, used only for your runs, never shown again."),
+      h("div", { class: "form-buttons" }, formStatus, testBtn, saveBtn)));
 
   view.replaceChildren(h("div", { class: "page" },
-    state.backendError ? h("div", { style: "margin-bottom:16px" }, offlineBanner()) : null,
-    h("div", { class: "page-head" },
-      h("h1", { text: "API Keys" }),
+    state.backendError ? offlineBanner() : null,
+    h("header", { class: "page-head" },
+      h("h1", { text: "API keys" }),
       h("p", { text: "Your key lets the harness call your model for you. You pay your provider directly for the tokens used." })),
-    h("h2", { class: "section-title", text: "Connected Models" }),
-    table,
+    h("section", { class: "section" },
+      h("h2", { class: "section-title", text: "Connected models" }),
+      table,
+      h("p", { class: "section-note", text: "OpenAI-compatible covers Groq, OpenRouter, Ollama and local servers." })),
     addSection));
 }

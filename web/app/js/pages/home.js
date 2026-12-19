@@ -3,9 +3,9 @@ import { h, icon, toast, modal, offlineBanner } from "../ui.js";
 import { state, connectedModels, selectedProvider, defaultTaskTools, saveSelection, ensureSelection } from "../state.js";
 
 const EXAMPLES = [
-  { label: "Book an event within budget.", text: "Book a hall for 80 people on 2027-02-14, invite the confirmed speakers, and keep the total under ₹2,00,000." },
-  { label: "Match invoices to payments.", text: "Match invoices to payments and flag any invoice that has no matching payment." },
-  { label: "Research and compare prices.", text: "Research and compare prices for three options and recommend the best value." },
+  { label: "Book an event within budget", text: "Book a hall for 80 people on 2027-02-14, invite the confirmed speakers, and keep the total under ₹2,00,000." },
+  { label: "Match invoices to payments", text: "Match invoices to payments and flag any invoice that has no matching payment." },
+  { label: "Research and compare prices", text: "Research and compare prices for three options and recommend the best value." },
 ];
 
 function modelLabel(sel) {
@@ -55,22 +55,16 @@ export function renderHome(view, ctx) {
   const modelChip = h("button", { class: "model-chip", type: "button", title: "Change model", onclick: () => openModelPicker(() => ctx.rerender()) },
     h("span", { class: "dot " + (sel ? "accent" : "muted") }),
     h("span", { text: modelLabel(sel) }),
-    sel ? h("span", { class: "provider", text: sel.provider === "nvidia" ? "NVIDIA" : (provider?.name || sel.provider) }) : null,
-    icon("chevron-down", 13));
-
-  const keyState = (() => {
-    if (!sel || !provider) return h("span", { class: "key-state" }, h("span", { class: "dot amber" }), "No API key", h("a", { href: "#/keys", text: "Connect" }));
-    if (provider.status === "error") return h("span", { class: "key-state" }, h("span", { class: "dot red" }), "Connection problem", h("a", { href: "#/keys", text: "Fix" }));
-    return h("span", { class: "key-state" }, h("span", { class: "dot green" }), "API key connected");
-  })();
+    sel ? h("span", { class: "provider", text: "· " + (sel.provider === "nvidia" ? "server key" : `your ${provider?.name || sel.provider} key`) }) : null,
+    icon("chevron-down", 14));
 
   const top = h("div", { class: "home-top" },
-    modelChip, keyState, h("span", { class: "spacer" }),
-    h("button", { class: "btn ghost small", type: "button", onclick: () => openModelPicker(() => ctx.rerender()) }, "Change model"));
+    modelChip,
+    h("a", { class: "key-link", href: "#/keys", text: "Change key" }));
 
   const textarea = h("textarea", {
     id: "task-input", rows: 3, maxlength: 2000,
-    placeholder: "Describe a task, e.g. book a hall for 80 people under ₹2 lakh and invite the confirmed speakers.",
+    placeholder: "Describe a task, e.g. book a hall for 80 people under ₹2 lakh and invite the confirmed speakers",
     "aria-label": "Describe a task",
   });
 
@@ -80,10 +74,10 @@ export function renderHome(view, ctx) {
   const toolsPill = h("div", { class: "tools-pill" },
     h("button", { class: "pill pill-button", type: "button", "aria-expanded": "false",
       onclick: e => { toolsPop.hidden = !toolsPop.hidden; e.currentTarget.setAttribute("aria-expanded", String(!toolsPop.hidden)); } },
-      icon("tools", 13), `${tools.length} tools`),
+      icon("tools", 14), `${tools.length} tools`),
     toolsPop);
 
-  const toggleState = h("span", { class: "state", text: harnessOn ? "ON" : "OFF" });
+  const toggleState = h("span", { class: "state", text: harnessOn ? "Harness on" : "Harness off" });
   const toggle = h("button", {
     class: "harness-toggle" + (harnessOn ? " on" : ""), type: "button", "aria-pressed": String(harnessOn),
     title: "Harness keeps the goal pinned, blocks repeats and checks the work before the agent says it's done",
@@ -92,13 +86,12 @@ export function renderHome(view, ctx) {
       localStorage.setItem("harness.on", harnessOn ? "1" : "0");
       toggle.classList.toggle("on", harnessOn);
       toggle.setAttribute("aria-pressed", String(harnessOn));
-      toggleState.textContent = harnessOn ? "ON" : "OFF";
+      toggleState.textContent = harnessOn ? "Harness on" : "Harness off";
     },
-  }, icon("shield", 13), h("span", { text: "Harness" }), toggleState,
-    h("span", { class: "track" }, h("span", { class: "knob" })));
+  }, h("span", { class: "dot" }), toggleState);
 
   const submit = h("button", { class: "submit-btn", type: "button", "aria-label": "Start task", title: "Start task" },
-    icon("arrow-up", 17));
+    icon("arrow-up", 18));
 
   const composer = h("div", { class: "composer" },
     textarea,
@@ -138,7 +131,7 @@ export function renderHome(view, ctx) {
   const inner = h("div", { class: "home-inner" },
     h("h1", { text: "What should your agent do?" }),
     composer, status, examples,
-    h("p", { class: "home-note", text: "The harness keeps the goal pinned, stops repeated actions and checks the work before your agent says it's done." }));
+    h("p", { class: "home-note", text: "The harness keeps the goal pinned, stops repeated actions and checks the work before your agent says it’s done." }));
 
   view.replaceChildren(h("div", { class: "home" },
     top,

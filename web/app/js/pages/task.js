@@ -32,7 +32,7 @@ export function renderTask(view, ctx, id) {
   let es = null;
   let disposed = false;
   let activeTab = "checklist";
-  let benchmark = null;
+  let benchmark = null; // committed benchmark summary, for the Compare tab
   const S = {
     spec: null, status: "queued", events: [], steps: [], checklist: null,
     usage: { tokens: 0, token_budget: 0, spent: 0, budget: null, blocked: 0, interventions: 0, steps: 0 },
@@ -40,7 +40,7 @@ export function renderTask(view, ctx, id) {
   };
 
   const root = h("div", { class: "task-layout" });
-  const main = h("div", { class: "task-main" });
+  const main = h("div", { class: "task-col" });
   const side = h("aside", { class: "task-side" });
   view.replaceChildren(root);
 
@@ -130,12 +130,11 @@ export function renderTask(view, ctx, id) {
 
   function renderShell() {
     const spec = S.spec;
-    const modelChip = h("span", { class: "pill model-pill" },
-      h("span", { class: "dot accent" }), h("span", { text: modelLabel(spec) }),
-      h("span", { class: "muted", text: spec.provider === "nvidia" ? "NVIDIA" : (spec.provider_name || spec.provider) }));
-    const keyChip = h("span", { class: "pill" }, h("span", { class: "dot green" }), "API key connected");
-    const harnessChip = h("span", { class: "pill " + (spec.harness ? "accent" : "") },
-      icon("shield", 13), "Harness " + (spec.harness ? "ON" : "OFF"));
+    const modelChip = h("div", { class: "model-chip", style: "pointer-events:none" },
+      h("span", { text: modelLabel(spec) }),
+      h("span", { class: "provider", text: "· " + (spec.provider === "nvidia" ? "server key" : `your ${spec.provider_name || spec.provider} key`) }));
+    const harnessChip = h("span", { class: "state" + (spec.harness ? "" : " off") },
+      h("span", { class: "dot" }), "Harness " + (spec.harness ? "on" : "off"));
     const statusSlot = h("span", {});
     const cancelBtn = h("button", { class: "btn ghost small", type: "button" }, icon("stop", 12), "Stop");
     cancelBtn.onclick = async () => {
@@ -154,10 +153,10 @@ export function renderTask(view, ctx, id) {
     const errorSlot = h("div", {});
 
     const followInput = h("input", {
-      type: "text", maxlength: 2000, placeholder: "Ask a follow-up or give a new task.",
+      type: "text", maxlength: 2000, placeholder: "Ask a follow-up or give a new task",
       "aria-label": "Ask a follow-up or give a new task",
     });
-    const followBtn = h("button", { class: "submit-btn", type: "button", "aria-label": "Send" }, icon("arrow-up", 15));
+    const followBtn = h("button", { class: "submit-btn", type: "button", "aria-label": "Send" }, icon("arrow-up", 18));
     async function followUp() {
       const text = followInput.value.trim();
       if (!text) { followInput.focus(); return; }
@@ -173,13 +172,16 @@ export function renderTask(view, ctx, id) {
     followInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); followUp(); } });
     const followup = h("div", { class: "followup" }, followInput, followBtn);
 
+    const execTitle = h("h2", { text: "Working…" });
     const inner = h("div", { class: "task-main-inner" },
-      h("div", { class: "task-top" }, modelChip, keyChip, harnessChip, h("span", { class: "spacer" }), cancelBtn),
       taskBox,
-      h("div", { class: "exec-head" },
-        h("h2", { text: "Execution" }),
-        h("div", { class: "exec-meta" }, execMeta)),
-      timeline, errorSlot, summarySlot, followup);
+      h("div", { class: "reply" },
+        h("div", { class: "exec-card" },
+          h("div", { class: "exec-head" }, execTitle, execMeta),
+          timeline),
+        errorSlot, summarySlot));
+    const bar = h("div", { class: "task-bar" }, modelChip,
+      h("div", { class: "task-bar-right" }, cancelBtn, harnessChip));
 
     // right panel
     const tabCheck = h("button", { class: "tab active", type: "button", role: "tab", text: "Checklist" });
@@ -194,8 +196,8 @@ export function renderTask(view, ctx, id) {
     }
     side.replaceChildren(h("div", { class: "tabs", role: "tablist" }, tabCheck, tabCompare), tabPanel, usageSlot);
 
-    els = { ...els, execMeta, timeline, summarySlot, errorSlot, tabPanel, usageSlot, followup };
-    main.replaceChildren(inner);
+    els = { ...els, execMeta, execTitle, timeline, summarySlot, errorSlot, tabPanel, usageSlot, followup };
+    main.replaceChildren(bar, h("div", { class: "task-scroll" }, inner), h("div", { class: "follow-wrap" }, followup));
     root.replaceChildren(main, side);
 
     renderStatus();
@@ -245,25 +247,23 @@ export function renderTask(view, ctx, id) {
   function stepNode(e) {
     if (e.type === "harness") {
       return h("div", { class: "tl-item harness" },
-        h("span", { class: "tl-icon" }, icon("shield", 15)),
-        h("div", {}, h("div", { class: "tl-harness-label", text: "Harness stepped in" }),
-          h("div", { class: "tl-text", text: e.text })));
+        h("span", { class: "tl-harness-label", text: "Harness stepped in" }),
+        h("span", { class: "tl-text", text: e.text }));
     }
-    const ic = e.type === "warning" ? "alert" : e.type === "error" ? "x" : "check";
+    const glyph = e.type === "warning" ? "!" : e.type === "error" ? "✕" : "✓";
     return h("div", { class: "tl-item " + (e.type || "success") },
-      h("span", { class: "tl-icon" }, icon(ic, 15)),
-      h("div", { class: "tl-text", text: e.text }));
+      h("span", { class: "tl-glyph", "aria-hidden": "true", text: glyph }),
+      h("span", { class: "tl-text", text: e.text }));
   }
 
   function renderTimelineMeta() {
     if (!els.execMeta) return;
     const steps = S.steps.length;
     const interventions = S.usage.interventions || 0;
+    const running = S.status === "running" || S.status === "queued";
+    els.execTitle.textContent = `${running ? "Working on" : "Worked for"} ${steps} step${steps === 1 ? "" : "s"}`;
     els.execMeta.replaceChildren(
-      h("span", {}, h("b", { text: String(steps) }), ` step${steps === 1 ? "" : "s"} completed`),
-      h("span", { text: "·" }),
-      h("span", {}, h("b", { text: String(interventions) }), ` harness intervention${interventions === 1 ? "" : "s"}`),
-      els.statusSlot);
+      h("span", { text: `${interventions} time${interventions === 1 ? "" : "s"} the harness stepped in` }));
     renderStatus();
   }
 
@@ -284,15 +284,11 @@ export function renderTask(view, ctx, id) {
     const r = S.result;
     if (!r) { clear(els.summarySlot); return; }
     let badge = null;
-    if (r.scored) {
-      badge = r.success ? h("span", { class: "pill green" }, icon("check", 12), "Verified")
-        : h("span", { class: "pill red" }, icon("x", 12), "Check failed");
-    } else {
-      badge = h("span", { class: "pill" }, "Unscored task");
-    }
+    if (!r.scored) badge = h("span", { class: "pill sm" }, "Unscored task");
+    else if (!r.success) badge = h("span", { class: "pill sm red" }, "Check failed");
     const bullets = (r.bullets || []).map(b => {
       const warn = /over budget|No bookings|No hall/i.test(b);
-      return h("li", { class: warn ? "warn" : "" }, icon(warn ? "alert" : "check", 14), h("span", { text: b }));
+      return h("li", { class: warn ? "warn" : "", text: b });
     });
     els.summarySlot.replaceChildren(h("div", { class: "summary-card" },
       h("h3", {}, h("span", { text: r.title || "Done. Here's what I did:" }), badge),
@@ -332,13 +328,13 @@ export function renderTask(view, ctx, id) {
 
     const budgetValue = budget == null ? "No budget set" : `${fmtInrCompact(spent)} / ${fmtInrCompact(budget)}`;
     const tokenValue = tokenBudget ? `${fmtTokens(tokens)} / ${fmtTokens(tokenBudget)}` : fmtTokens(tokens);
-    const blockedRatio = blocked ? Math.min(1, blocked / Math.max(1, steps)) : 0;
-
     els.usageSlot.replaceChildren(
-      h("div", { class: "usage-title", text: "Usage" }),
-      row("Budget usage", budgetValue, budget ? spent / budget : 0, budget != null && spent > budget),
-      row("Token usage", tokenValue, tokenBudget ? tokens / tokenBudget : 0, tokenBudget > 0 && tokens > tokenBudget),
-      row("Repeated actions blocked", String(blocked), blockedRatio, false));
+      h("h2", { class: "usage-title", text: "Usage" }),
+      row("Budget", budgetValue, budget ? spent / budget : 0, budget != null && spent > budget),
+      row("Tokens", tokenValue, tokenBudget ? tokens / tokenBudget : 0, tokenBudget > 0 && tokens > tokenBudget),
+      h("div", { class: "usage-line" },
+        h("span", { class: "label", text: "Repeated actions blocked" }),
+        h("span", { class: "value", text: String(blocked) })));
   }
 
   function renderTab() {
@@ -367,8 +363,8 @@ export function renderTask(view, ctx, id) {
       panel.append(h("ul", { class: "checklist" }, ...c.subgoals.map(s => {
         const done = s.status === "done";
         return h("li", { class: "check-item " + (done ? "done" : "pending") },
-          done ? icon("check-circle", 15) : h("span", { class: "empty-check" }),
-          h("span", { class: "check-text", text: s.text }));
+          h("span", { class: "tick", "aria-hidden": "true", text: done ? "✓" : "○" }),
+          h("span", { text: s.text }));
       })));
     }
     if (c.constraints?.length) {
@@ -421,16 +417,19 @@ export function renderTask(view, ctx, id) {
     const withoutH = !spec.harness ? cur : sideStats(otherBaseline?.result ? { ...otherBaseline.result, status: otherBaseline.status } : null);
 
     const fmt = v => v == null ? "—" : String(v);
-    const row = (label, a, b) => h("tr", {}, h("td", { text: label }), h("td", { text: fmt(a) }), h("td", { text: fmt(b) }));
-    panel.append(h("table", { class: "compare-table" },
-      h("thead", {}, h("tr", {}, h("th", { text: "" }), h("th", { text: "Harness" }), h("th", { text: "Baseline" }))),
-      h("tbody", {},
-        row("Outcome", withH ? outcomeText(withH) : "—", withoutH ? outcomeText(withoutH) : "—"),
-        row("Steps", withH?.steps, withoutH?.steps),
-        row("Tokens", withH?.tokens, withoutH?.tokens),
-        row("Interventions", withH?.interventions, withoutH?.interventions),
-        row("Blocked actions", withH?.blocked, withoutH?.blocked),
-        row("Duplicates", withH?.duplicates, withoutH?.duplicates))));
+    const cmpCard = (title, side, cls) => h("div", { class: "cmp-card " + cls },
+      h("div", { class: "cmp-head" }, h("b", { text: title }),
+        h("span", { class: side?.success === true ? "ok" : side?.success === false ? "bad" : "", text: side ? outcomeText(side) : "No run yet" })),
+      side ? h("ul", {},
+        h("li", { text: `${fmt(side.steps)} steps` }),
+        h("li", { text: `${fmt(side.tokens)} tokens` }),
+        h("li", { text: `${fmt(side.interventions)} harness interventions` }),
+        h("li", { text: `${fmt(side.blocked)} repeated actions blocked` }),
+        h("li", { text: `${fmt(side.duplicates)} duplicate actions` })) : null);
+    panel.append(
+      h("p", { class: "side-note", text: "Same model, same task, same tools. One run with the harness, one without." }),
+      cmpCard("Without harness", withoutH, ""),
+      cmpCard("With harness", withH, "with"));
 
     const actions = h("div", { class: "compare-actions" });
     const missing = spec.harness ? (withoutH ? null : false) : (withH ? null : true);
