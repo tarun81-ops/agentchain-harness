@@ -1,0 +1,66 @@
+"""Shared model client. Baseline and harness MUST both use this: same model, temperature,
+seed, per-call max_tokens, context cap and step budget."""
+import json
+
+import config
+
+
+class BudgetExceeded(Exception):
+    pass
+
+
+def _est(m) -> int:
+    return len(json.dumps(m, default=str)) // 4  # ponytail: ~4 chars/token estimate, swap for a tokenizer if precision matters
+
+
+def fit_context(messages: list, limit: int) -> list:
+    """Keep all leading system messages, then as many of the newest turns as fit in `limit`.
+    An assistant tool-call message and its tool results are kept or dropped together."""
+    n = next((i for i, m in enumerate(messages) if m["role"] != "system"), len(messages))
+    system, units = messages[:n], []
+    for m in messages[n:]:
+        if m["role"] == "tool" and units:
+            units[-1].append(m)
+        else:
+            units.append([m])
+    budget = limit - sum(map(_est, system))
+    kept = []
+    for u in reversed(units):
+        cost = sum(map(_est, u))
+        if kept and cost > budget:
+            break
+        kept.insert(0, u)
+        budget -= cost
+    if len(kept) < len(units):
+        kept.insert(0, [{"role": "user", "content": "(earlier conversation truncated to fit the context window)"}])
+    return system + [m for u in kept for m in u]
+
+
+class LLM:
+    def __init__(self, cfg: config.Config | None = None):
+        from openai import OpenAI
+        self.cfg = cfg or config.load()
+        if not self.cfg.api_key:
+            raise RuntimeError("LLM_API_KEY is not set (copy .env.example to .env)")
+        self.client = OpenAI(api_key=self.cfg.api_key, base_url=self.cfg.base_url, max_retries=8)
+        self.calls = self.input_tokens = self.output_tokens = 0
+
+    def chat(self, messages: list, tools: list | None = None) -> dict:
+        if self.calls >= self.cfg.max_steps:
+            raise BudgetExceeded(f"step budget of {self.cfg.max_steps} LLM calls used")
+        self.calls += 1
+        kw = dict(model=self.cfg.model, temperature=self.cfg.temperature, max_tokens=self.cfg.max_tokens,
+                  messages=fit_context(messages, self.cfg.max_context_tokens))
+        if self.cfg.seed is not None:
+            kw["seed"] = self.cfg.seed
+        if tools:
+            kw["tools"] = tools
+        resp = self.client.chat.completions.create(**kw)
+        if resp.usage:
+            self.input_tokens += resp.usage.prompt_tokens or 0
+            self.output_tokens += resp.usage.completion_tokens or 0
+        m = resp.choices[0].message
+        return {"role": "assistant", "content": m.content or "",
+                "tool_calls": [{"id": tc.id, "type": "function",
+                                "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"}}
+                               for tc in (m.tool_calls or [])]}
