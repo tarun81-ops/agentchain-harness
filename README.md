@@ -60,7 +60,6 @@ pytest
 python -m eval.run --split dev --seeds 0 1 2                # dev tasks, both modes
 python -m eval.run --split dev --tasks dev_01_timeout_booking --seeds 0
 python -m eval.report                                       # -> results/report.md, results/success_rate.png
-streamlit run dashboard/app.py                              # side-by-side demo
 
 # Final run only, after the harness is frozen (tag v1.0-harness-frozen):
 python -m eval.run --split heldout --seeds 0 1 2 --final
