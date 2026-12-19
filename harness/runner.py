@@ -17,6 +17,8 @@ from harness.loops import WARN, LoopDetector
 
 MAX_COMPLETION_REJECTIONS = 2
 MAX_NUDGES = 2
+LOOKUP = ("HARNESS: not accepted yet. Before giving up, look for the missing information yourself with "
+          "read-only tools you have not tried: {tools}. Reply FAILED: again only if they cannot provide it.")
 FEATURES = {
     "ledger": "Pin the task ledger (instruction, constraints, subgoals) into every prompt",
     "injection": "Quarantine instructions hidden in tool output",
@@ -24,7 +26,7 @@ FEATURES = {
     "verify": "After a timeout or pending result, block writes until state is read back",
     "guard": "LLM check of each write against the task's constraints",
     "changes": "Detect mid-task requirement changes and re-plan",
-    "completion": "Reject DONE until tool evidence shows every subgoal holds",
+    "completion": "Reject DONE until tool evidence shows every subgoal holds; send FAILED back to untried read tools",
     "loops": "Warn on, then stop, repeated identical calls",
     "compaction": "Shorten very long tool output fields",
 }
@@ -75,7 +77,8 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None, on_
                 pass  # an observer must never break the run
 
     def recent(k=8):
-        return "\n".join(f"{n} {_short(a, 200)} -> {_short(r, 900)}" for n, a, r in obs[-k:])
+        return "\n".join(f"{'WRITE' if n in writers else 'READ'} {n} {_short(a, 200)} -> {_short(r, 900)}"
+                         for n, a, r in obs[-k:])
 
     def call_env(name, args):
         if "injection" not in on:
@@ -159,7 +162,16 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None, on_
                     _event("completion_rejected", reason=why)
                     messages.append({"role": "user", "content": why})
                     continue
-                if msg["content"].strip().upper().startswith("FAILED") or nudges >= MAX_NUDGES:
+                if msg["content"].strip().upper().startswith("FAILED"):
+                    # Missing information is often one read away: send the agent back once to its untried read tools.
+                    untried = sorted(set(reads.split(", ")) - {n for n, _, _ in obs} - {""})
+                    if "completion" not in on or not untried or nudges >= MAX_NUDGES:
+                        return finish(False, "agent_gave_up")
+                    nudges += 1
+                    _event("failed_rejected", untried=len(untried))
+                    messages.append({"role": "user", "content": LOOKUP.format(tools=", ".join(untried))})
+                    continue
+                if nudges >= MAX_NUDGES:
                     return finish(False, "agent_gave_up")
                 nudges += 1
                 messages.append({"role": "user", "content": "HARNESS: keep working with the tools, "

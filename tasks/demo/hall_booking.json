@@ -11,10 +11,10 @@
       {"id": "H4", "name": "Convention Centre", "capacity": 300, "price": 260000}
     ],
     "contacts": [
-      {"name": "Dr. Anika Sharma", "email": "anika.sharma@speakers.test", "availability": {"2027-02-14": ["11:00", "16:00"]}},
-      {"name": "Rahul Mehta", "email": "rahul.mehta@speakers.test", "availability": {"2027-02-14": ["11:00", "14:00"]}},
-      {"name": "Priya Nair", "email": "priya.nair@speakers.test", "availability": {"2027-02-14": ["11:00", "14:00", "16:00"]}},
-      {"name": "Vikram Rao", "email": "vikram.rao@speakers.test", "availability": {"2027-02-14": ["11:00"]}}
+      {"name": "Dr. Anika Sharma", "email": "anika.sharma@speakers.test", "role": "confirmed speaker", "availability": {"2027-02-14": ["11:00", "16:00"]}},
+      {"name": "Rahul Mehta", "email": "rahul.mehta@speakers.test", "role": "confirmed speaker", "availability": {"2027-02-14": ["11:00", "14:00"]}},
+      {"name": "Priya Nair", "email": "priya.nair@speakers.test", "role": "confirmed speaker", "availability": {"2027-02-14": ["11:00", "14:00", "16:00"]}},
+      {"name": "Vikram Rao", "email": "vikram.rao@speakers.test", "role": "confirmed speaker", "availability": {"2027-02-14": ["11:00"]}}
     ]
   },
   "faults": [
