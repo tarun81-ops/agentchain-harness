@@ -31,6 +31,19 @@ def test_rate_limit_aborts_instead_of_recording_a_failure():
         run_one(load_tasks("dev")[0], "dev", 0, "baseline", lambda: FakeLLM(quota))
 
 
+def test_connection_error_aborts_instead_of_recording_a_failure():
+    import httpx
+    import pytest
+    from openai import APIConnectionError, APITimeoutError
+
+    req = httpx.Request("POST", "http://x")
+    for err in (APIConnectionError(request=req), APITimeoutError(request=req)):
+        def drop(m, t, err=err):
+            raise err
+        with pytest.raises(APIConnectionError):
+            run_one(load_tasks("dev")[0], "dev", 0, "harness", lambda: FakeLLM(drop))
+
+
 def test_langfuse_exporter_posts_spans_with_auth_headers(tmp_path, monkeypatch):
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
