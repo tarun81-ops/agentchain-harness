@@ -3,7 +3,9 @@ break a hard constraint from the ledger. Skipped (no cost) when there are no con
 import json
 import re
 
-from harness.ledger import parse_json
+from harness.ledger import STR, obj, parse_json
+
+SCHEMA = obj(violation={"type": "boolean"}, reason=STR)
 
 PROMPT = """You check a proposed state-changing action against the task's hard constraints.
 Constraints:
@@ -12,7 +14,7 @@ Constraints:
 Recent tool outputs:
 {obs}
 Proposed action: {tool} {args}
-Would performing this action violate any constraint? Count what earlier actions already committed (minus anything cancelled or refunded). Reply with only JSON: {{"violation": false}} or {{"violation": true, "reason": "<short reason>"}}"""
+Would performing this action violate any constraint? Count what earlier actions already committed (minus anything cancelled or refunded). Reply with only JSON: {{"violation": false, "reason": ""}} or {{"violation": true, "reason": "<short reason>"}}"""
 
 
 def grounded(args: dict, text: str) -> bool:
@@ -39,5 +41,5 @@ def check(llm, constraints: list, journal_text: str, obs_text: str, tool: str, a
         return None
     prompt = PROMPT.format(constraints="\n".join(f"- {c}" for c in constraints), journal=journal_text,
                            obs=obs_text or "(none)", tool=tool, args=json.dumps(args))
-    v = parse_json(llm.chat([{"role": "user", "content": prompt}])["content"]) or {}
+    v = parse_json(llm.chat([{"role": "user", "content": prompt}], schema=SCHEMA)["content"]) or {}
     return str(v.get("reason") or "violates a task constraint") if v.get("violation") is True else None
