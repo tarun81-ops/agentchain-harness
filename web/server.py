@@ -1,9 +1,11 @@
-"""Agent Arena web app: models, runs, live monitor, benchmarks.   python -m web.server   ->  http://127.0.0.1:8000
-Binds to 127.0.0.1 only: it holds API keys and starts paid model calls."""
+"""Agent Arena web app on NVIDIA Nemotron 3 Ultra: runs, live monitor, benchmarks.   python -m web.server   ->  http://127.0.0.1:8000
+Binds to 127.0.0.1 only: it starts paid model calls. The API key stays in .env and is never sent to the browser."""
+import dataclasses
 import itertools
 import json
 import os
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -20,7 +22,6 @@ from harness import runner  # noqa: E402
 from sim.env import Env  # noqa: E402
 from sim.tools import REGISTRY  # noqa: E402
 from web import arena as arena_mod  # noqa: E402
-from web.models import PROVIDERS, Store  # noqa: E402
 
 TRACES = ROOT / "results" / "traces"
 _arena = None
@@ -29,7 +30,7 @@ _arena = None
 def arena() -> arena_mod.Arena:
     global _arena
     if _arena is None:
-        _arena = arena_mod.Arena(Store())
+        _arena = arena_mod.Arena()
     return _arena
 
 
@@ -74,9 +75,27 @@ def tasks() -> list:
     return out
 
 
+def test_model() -> dict:
+    """One tiny Nemotron call: proves the key, endpoint and model work, and that tool calling parses."""
+    cfg = config.load()
+    if not cfg.api_key:
+        raise ValueError("NVIDIA_API_KEY is not set in .env")
+    llm = LLM(dataclasses.replace(cfg, max_tokens=1024))
+    t0 = time.time()
+    m = llm.chat([{"role": "user", "content": "Call the ping tool with ok=true."}],
+                 [{"type": "function", "function": {"name": "ping", "description": "connectivity check",
+                   "parameters": {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}}}])
+    return {"status": "ok", "tool_call": bool(m["tool_calls"]), "seconds": round(time.time() - t0, 1),
+            "tokens": llm.input_tokens + llm.output_tokens}
+
+
 def meta() -> dict:
     c = config.load()
-    return {"providers": PROVIDERS, "features": runner.FEATURES,
+    return {"model": {"id": c.model, "name": "NVIDIA Nemotron 3 Ultra", "endpoint": urlparse(c.base_url).netloc,
+                      "key_configured": bool(c.api_key), "temperature": c.temperature, "top_p": c.top_p,
+                      "seed": c.seed, "reasoning_effort": c.reasoning_effort, "max_tokens": c.max_tokens,
+                      "timeout": c.timeout},
+            "features": runner.FEATURES,
             "limits": {"max_steps": c.max_steps, "max_wall_s": c.max_wall_s, "max_total_tokens": c.max_total_tokens,
                        "max_tool_calls": c.max_tool_calls, "max_context_tokens": c.max_context_tokens}}
 
@@ -96,7 +115,9 @@ def ask(body: dict) -> dict:
     q = str(body.get("query", "")).strip()
     if not q or len(q) > 500:
         raise ValueError("query must be 1-500 characters")
-    cfg = arena().store.config(str(body.get("model") or "env"))
+    cfg = config.load()
+    if not cfg.api_key:
+        raise ValueError("NVIDIA_API_KEY is not set in .env")
     task = {"id": "search", "tools": ["web"], "world": {}, "faults": [], "postconditions": [],
             "instruction": SEARCH_PROMPT.format(q=q)}
     llm = LLM(cfg)
@@ -156,7 +177,6 @@ class Handler(BaseHTTPRequestHandler):
             "/api/runs": runs,
             "/api/tasks": tasks,
             "/api/meta": meta,
-            "/api/models": lambda: arena().store.list(),
             "/api/history": lambda: arena().history(),
             "/api/run": lambda: arena().get(q.get("id", "")),
             "/api/trace": lambda: trace(parse_qs(u.query)),
@@ -183,9 +203,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         fn = {"/api/ask": ask, "/api/runs/start": lambda b: arena().start(b),
               "/api/runs/cancel": lambda b: arena().cancel(b),
-              "/api/models/add": lambda b: arena().store.add(b),
-              "/api/models/test": lambda b: arena().store.test(str(b.get("id"))),
-              "/api/models/delete": lambda b: arena().store.delete(str(b.get("id")))}.get(urlparse(self.path).path)
+              "/api/model/test": lambda b: test_model()}.get(urlparse(self.path).path)
         if not fn:
             return self.send(404, b'{"error": "not found"}')
         n = int(self.headers.get("Content-Length") or 0)

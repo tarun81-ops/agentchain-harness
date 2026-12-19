@@ -20,7 +20,7 @@ def test_ask_runs_query_through_harness_with_only_web_tools(monkeypatch):
         offered.extend(t["function"]["name"] for t in tools)
         return "DONE: Paris is the capital of France."
 
-    monkeypatch.setenv("LLM_API_KEY", "test")
+    monkeypatch.setenv("NVIDIA_API_KEY", "test")
     monkeypatch.setattr(server, "LLM", lambda cfg: FakeLLM(respond))
     r = server.ask({"query": "capital of France?"})
     assert r["answer"] == "Paris is the capital of France."

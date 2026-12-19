@@ -1,4 +1,4 @@
-"""Background runs for the web app. A run is task x models x modes x trials, executed one after another in a
+"""Background runs for the web app. A run is task x modes x trials on Nemotron 3 Ultra, executed one after another in a
 thread (so rate limits hit every mode alike, and modes alternate per trial as in eval.run). Every LLM call,
 tool call and harness decision is appended to the run's event list, which the browser follows over
 Server-Sent Events. Finished runs are saved to results/web/<id>.json and listed as history.
@@ -6,14 +6,17 @@ Server-Sent Events. Finished runs are saved to results/web/<id>.json and listed 
 Success comes only from the simulator's scorer. A custom instruction has no ground truth, so its runs are
 recorded as unscored (success = None) rather than guessed."""
 import csv
+import dataclasses
 import io
 import json
+import os
 import re
 import threading
 import time
 import uuid
 from pathlib import Path
 
+import config
 from agents.llm import LLM, BudgetExceeded
 from eval.run import TRANSIENT, load_tasks, run_one
 from harness import runner
@@ -22,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS_DIR = ROOT / "results" / "web"
 TASKS = {t["id"]: t for t in load_tasks("dev") + load_tasks("demo")}  # never the sealed held-out split
 MODES = ("baseline", "harness")
+LIMITS = ("max_steps", "max_wall_s", "max_total_tokens", "max_tool_calls", "max_context_tokens")
 STOPPED = ("error:", "loop_abort", "max_", "cancelled")  # run ended by an error or a limit, not by the agent
 
 
@@ -49,8 +53,8 @@ class Run:
 
 
 class Arena:
-    def __init__(self, store, runs_dir: Path = RUNS_DIR):
-        self.store, self.dir, self.live = store, runs_dir, {}
+    def __init__(self, runs_dir: Path = RUNS_DIR):
+        self.dir, self.live = runs_dir, {}
 
     # ---- spec ---------------------------------------------------------------------------------------------
     def normalize(self, b: dict) -> dict:
@@ -60,13 +64,10 @@ class Arena:
         instruction = str(b.get("instruction") or "").strip()
         if len(instruction) > 2000:
             raise ValueError("instruction is limited to 2000 characters")
-        models = [str(m) for m in b.get("models") or []]
-        if not 1 <= len(models) <= 4:
-            raise ValueError("pick 1 to 4 models")
-        known = {m["id"]: m for m in self.store.list()}
-        if missing := [m for m in models if m not in known]:
-            raise ValueError(f"unknown model {missing[0]!r}")
-        modes = [m for m in MODES if m in (b.get("modes") or MODES)]
+        cfg = config.load()
+        if not cfg.api_key:
+            raise ValueError("NVIDIA_API_KEY is not set in .env")
+        modes = [m for m in MODES if m in b.get("modes", MODES)]
         if not modes:
             raise ValueError("pick baseline, harness or both")
         trials = int(b.get("trials") or 1)
@@ -79,8 +80,11 @@ class Arena:
                 raise ValueError(f"{k} must be >= 0")
         custom = bool(instruction) and instruction != TASKS[tid]["instruction"]
         return {"task": tid, "instruction": instruction if custom else TASKS[tid]["instruction"], "scored": not custom,
-                "models": models, "model_names": {m: known[m]["name"] for m in models},
-                "prices": {m: [known[m]["price_in"], known[m]["price_out"]] for m in models},
+                # one model only; kept as a list so records and metrics read the same as before
+                "models": [cfg.model], "model_names": {cfg.model: "Nemotron 3 Ultra"},
+                "prices": {cfg.model: [_price("NEMOTRON_PRICE_IN"), _price("NEMOTRON_PRICE_OUT")]},
+                "sampling": {"temperature": cfg.temperature, "top_p": cfg.top_p, "seed": cfg.seed,
+                             "reasoning_effort": cfg.reasoning_effort, "max_tokens": cfg.max_tokens},
                 "modes": modes, "trials": trials, "features": features, "limits": limits,
                 "label": str(b.get("label") or "")[:80]}
 
@@ -116,13 +120,14 @@ class Arena:
                          status=str(r.get("status", "")))
                 return r
 
-            def ask(messages, tools=None):
+            def ask(messages, tools=None, schema=None):
                 if run.cancelled:
                     raise BudgetExceeded("cancelled")
                 purpose = "agent" if tools else "harness check"
                 run.emit("llm_call", **tag, purpose=purpose, step=llm.calls + 1)
-                m = chat(messages, tools)
+                m = chat(messages, tools, schema)
                 run.emit("llm_response", **tag, purpose=purpose, content=_cut(m["content"], 1500),
+                         reasoning=_cut(m.get("reasoning") or "", 1500),
                          tool_calls=[f'{c["function"]["name"]}({_cut(c["function"]["arguments"], 200)})'
                                      for c in m["tool_calls"]],
                          tokens=llm.input_tokens + llm.output_tokens, calls=llm.calls)
@@ -157,7 +162,8 @@ class Arena:
     def _one(self, run: Run, task: dict, seed: int, mid: str, mode: str):
         s = run.spec
         tag = {"model": mid, "mode": mode, "seed": seed}
-        cfg = self.store.config(mid, s["limits"])
+        base = config.load()
+        cfg = dataclasses.replace(base, **{k: type(getattr(base, k))(v) for k, v in s["limits"].items() if k in LIMITS})
         run.emit("run_start", **tag, model_name=s["model_names"][mid], n=len(run.records) + 1)
         tok = runner.SINK.set(lambda name, attrs: run.emit("harness", **tag, name=name, **attrs))
         try:
@@ -236,6 +242,12 @@ class Arena:
             w.writerow({**r["row"], **{k: r.get(k) for k in ("model", "model_name", "mode", "seed",
                                                               "claimed_success", "faults_fired")}})
         return out.getvalue()
+
+
+def _price(var: str) -> float | None:
+    """Optional $ per 1M tokens, for cost per successful task."""
+    v = os.getenv(var)
+    return float(v) if v else None
 
 
 def metrics(records: list, prices: dict) -> list:

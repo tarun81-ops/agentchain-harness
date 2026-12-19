@@ -143,7 +143,7 @@ with live:
     if go:
         cfg = config.load()
         if not cfg.api_key:
-            st.error("LLM_API_KEY is not set in .env")
+            st.error("NVIDIA_API_KEY is not set in .env")
         else:
             left, right = st.columns(2)
             tmp = ROOT / "results" / "live"
