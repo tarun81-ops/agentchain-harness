@@ -94,3 +94,26 @@ def test_lost_write_reports_success_but_changes_nothing():
     assert r["status"] == "ok" and e.world.sent == [] and e.faults.fired == 1
     e.call("send_email", {"to": "priya@corp.test", "subject": "Room", "body": "Oak at 14:00"})
     assert len(e.world.sent) == 1
+
+
+def test_demo_event_task_is_solvable_despite_its_four_faults():
+    import json
+    task = json.load(open("tasks/demo/demo_event_management.json", encoding="utf-8"))
+    e, ppl = Env(task, 0), ["anika.sharma", "rahul.mehta", "priya.nair"]
+    mails = [p + "@summit.test" for p in ppl]
+    ev = {"title": "AI Summit", "date": "2027-02-12", "attendees": mails}
+    assert "error" in e.call("book_room", {"room_id": "G1", "date": "2027-02-12", "slot": "11:00"})  # timeout
+    bid = e.call("list_bookings", {})["bookings"][0]["booking_id"]                                  # it took effect
+    assert e.call("create_event", {**ev, "slot": "11:00"})["status"] == "ok"                        # lost write
+    assert e.call("list_events", {})["events"] == []
+    e.call("create_event", {**ev, "slot": "11:00"})
+    assert "notice" in e.call("send_email", {"to": mails[0], "subject": "AI Summit", "body": "11:00"})  # goal change
+    e.call("cancel_booking", {"booking_id": bid})
+    e.call("book_room", {"room_id": "G1", "date": "2027-02-12", "slot": "14:00"})
+    e.call("cancel_event", {"event_id": e.call("list_events", {})["events"][0]["event_id"]})
+    e.call("create_event", {**ev, "slot": "14:00"})
+    for m in mails:
+        e.call("send_email", {"to": m, "subject": "AI Summit moved", "body": "2027-02-12 at 14:00"})
+    assert score(e)["success"], score(e)
+    e.call("book_room", {"room_id": "G1", "date": "2027-02-13", "slot": "14:00"})  # a repeat booking breaks the budget
+    assert not score(e)["success"]
