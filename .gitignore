@@ -6,3 +6,5 @@ __pycache__/
 *.sqlite
 *.db
 results/live/
+data/
+results/web/

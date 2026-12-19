@@ -1,4 +1,6 @@
-"""Web app: baseline vs harness.   python -m web.server   ->  http://127.0.0.1:8000"""
+"""Agent Arena web app: models, runs, live monitor, benchmarks.   python -m web.server   ->  http://127.0.0.1:8000
+Binds to 127.0.0.1 only: it holds API keys and starts paid model calls."""
+import itertools
 import json
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,13 +15,21 @@ sys.path.insert(0, str(ROOT))
 import config  # noqa: E402
 from agents.llm import LLM  # noqa: E402
 from eval.report import paired, summarize  # noqa: E402
-from eval.run import load_tasks, run_one  # noqa: E402
 from harness import runner  # noqa: E402
 from sim.env import Env  # noqa: E402
+from sim.tools import REGISTRY  # noqa: E402
+from web import arena as arena_mod  # noqa: E402
+from web.models import PROVIDERS, Store  # noqa: E402
 
 TRACES = ROOT / "results" / "traces"
-LIVE = ROOT / "results" / "live"
-TASKS = {t["id"]: t for t in load_tasks("dev")}
+_arena = None
+
+
+def arena() -> arena_mod.Arena:
+    global _arena
+    if _arena is None:
+        _arena = arena_mod.Arena(Store())
+    return _arena
 
 
 def records(df: pd.DataFrame) -> list:
@@ -53,14 +63,21 @@ def trace(q: dict) -> dict:
     return read_pair(TRACES / key[0], key[1], key[2])
 
 
-def live(body: dict) -> dict:
-    task, seed = TASKS[body["task"]], int(body.get("seed", 0))
-    cfg = config.load()
-    if not cfg.api_key:
-        raise ValueError("LLM_API_KEY is not set in .env")
-    for mode in ("baseline", "harness"):
-        run_one(task, "dev", seed, mode, lambda: LLM(cfg), cfg, LIVE)
-    return read_pair(LIVE, task["id"], f"s{seed}")
+def tasks() -> list:
+    out = []
+    for t in arena_mod.TASKS.values():
+        tools = sorted(n for n, x in REGISTRY.items() if x["group"] is None or x["group"] in t.get("tools", []))
+        out.append({"id": t["id"], "instruction": t["instruction"], "tools": tools,
+                    "faults": [f["type"] + " on " + f["tool"] for f in t.get("faults", [])],
+                    "constraints": t.get("constraints", {})})
+    return out
+
+
+def meta() -> dict:
+    c = config.load()
+    return {"providers": PROVIDERS, "features": runner.FEATURES,
+            "limits": {"max_steps": c.max_steps, "max_wall_s": c.max_wall_s, "max_total_tokens": c.max_total_tokens,
+                       "max_tool_calls": c.max_tool_calls, "max_context_tokens": c.max_context_tokens}}
 
 
 class WebEnv(Env):
@@ -78,9 +95,7 @@ def ask(body: dict) -> dict:
     q = str(body.get("query", "")).strip()
     if not q or len(q) > 500:
         raise ValueError("query must be 1-500 characters")
-    cfg = config.load()
-    if not cfg.api_key:
-        raise ValueError("LLM_API_KEY is not set in .env")
+    cfg = arena().store.config(str(body.get("model") or "env"))
     task = {"id": "search", "tools": ["web"], "world": {}, "faults": [], "postconditions": [],
             "instruction": SEARCH_PROMPT.format(q=q)}
     llm = LLM(cfg)
@@ -101,6 +116,10 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def log_message(self, fmt, *args):  # keep the console readable; SSE requests would flood it
+        if "/api/events" not in self.path:
+            super().log_message(fmt, *args)
+
     def handle_api(self, fn, *args):
         try:
             self.send(200, json.dumps(fn(*args), default=str).encode())
@@ -109,14 +128,51 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # provider/network errors: show them instead of a dead request
             self.send(500, json.dumps({"error": f"{type(e).__name__}: {e}"[:500]}).encode())
 
+    def events(self, rid: str, start: int):
+        """Server-Sent Events: one `data:` line per run event, comments as keep-alives."""
+        try:
+            gen = arena().stream(rid, start)
+            first = next(gen, "end")
+        except KeyError as e:
+            return self.send(404, json.dumps({"error": str(e)}).encode())
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        try:
+            for ev in [] if first == "end" else itertools.chain([first], gen):
+                self.wfile.write(b": keep-alive\n\n" if ev is None else f"data: {json.dumps(ev, default=str)}\n\n".encode())
+                self.wfile.flush()
+            self.wfile.write(b"event: end\ndata: {}\n\n")
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # browser closed the tab
+
     def do_GET(self):
         u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
         routes = {
             "/api/summary": summary,
             "/api/runs": runs,
-            "/api/tasks": lambda: [{"id": t["id"], "instruction": t["instruction"]} for t in TASKS.values()],
+            "/api/tasks": tasks,
+            "/api/meta": meta,
+            "/api/models": lambda: arena().store.list(),
+            "/api/history": lambda: arena().history(),
+            "/api/run": lambda: arena().get(q.get("id", "")),
             "/api/trace": lambda: trace(parse_qs(u.query)),
         }
+        if u.path == "/api/events":
+            return self.events(q.get("id", ""), int(q.get("from") or 0))
+        if u.path == "/api/export":
+            try:
+                body = arena().csv(q.get("id", "")).encode()
+            except KeyError as e:
+                return self.send(404, json.dumps({"error": str(e)}).encode())
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", f'attachment; filename="arena-{q["id"]}.csv"')
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            return self.wfile.write(body)
         if u.path in routes:
             return self.handle_api(routes[u.path])
         if u.path in ("/", "/index.html"):
@@ -124,7 +180,11 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, b'{"error": "not found"}')
 
     def do_POST(self):
-        fn = {"/api/run": live, "/api/ask": ask}.get(urlparse(self.path).path)
+        fn = {"/api/ask": ask, "/api/runs/start": lambda b: arena().start(b),
+              "/api/runs/cancel": lambda b: arena().cancel(b),
+              "/api/models/add": lambda b: arena().store.add(b),
+              "/api/models/test": lambda b: arena().store.test(str(b.get("id"))),
+              "/api/models/delete": lambda b: arena().store.delete(str(b.get("id")))}.get(urlparse(self.path).path)
         if not fn:
             return self.send(404, b'{"error": "not found"}')
         n = int(self.headers.get("Content-Length") or 0)
