@@ -29,6 +29,11 @@ class Journal:
                               (key,)).fetchone()
         return {"status": r[0], "result": json.loads(r[1])} if r else None
 
+    def used(self, tool: str) -> bool:
+        """True if `tool` already made a state change that succeeded or may have (cumulative constraints apply)."""
+        return self.conn.execute("SELECT 1 FROM actions WHERE tool = ? AND status != 'failed' LIMIT 1",
+                                 (tool,)).fetchone() is not None
+
     def render(self) -> str:
         rows = self.conn.execute("SELECT tool, args, status, result FROM actions ORDER BY seq").fetchall()
         if not rows:

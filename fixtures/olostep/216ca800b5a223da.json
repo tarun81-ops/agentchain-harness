@@ -1,0 +1,10 @@
+{
+  "fn": "web_answer",
+  "arg": "How many players are on the field for each team in an association football (soccer) match?",
+  "result": {
+    "answer": "{\"result\":\"11 players per team, including the goalkeeper.\"}",
+    "sources": [
+      "https://simple.wikipedia.org/wiki/Association_football"
+    ]
+  }
+}

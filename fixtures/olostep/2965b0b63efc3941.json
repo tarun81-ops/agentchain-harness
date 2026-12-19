@@ -1,0 +1,10 @@
+{
+  "fn": "web_answer",
+  "arg": "how many starting players does each team field in an association football match",
+  "result": {
+    "answer": "{\"result\":\"Each team fields 11 starting players.\"}",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Starting_lineup"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "fn": "web_answer",
+  "arg": "How many starting players does each team field in an association football (soccer) match?",
+  "result": {
+    "answer": "{\"result\":\"Each team starts with 11 players, including one goalkeeper.\"}",
+    "sources": [
+      "https://alicantefootballacademy.com/how-many-players-on-a-soccer-team-official-rules/"
+    ]
+  }
+}

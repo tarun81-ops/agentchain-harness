@@ -1,0 +1,194 @@
+{
+ "row": {
+  "task_id": "dev_02_email_timeout",
+  "split": "dev",
+  "seed": 1,
+  "mode": "baseline",
+  "success": 0,
+  "false_success": 1,
+  "duplicate_side_effects": 1,
+  "constraint_violations": 0,
+  "steps": 7,
+  "input_tokens": 6123,
+  "output_tokens": 614,
+  "wall_time_s": 50.72,
+  "failure_reason": "email_sent:arjun.mehta@corp.test"
+ },
+ "claimed_success": true,
+ "score": {
+  "success": false,
+  "failures": [
+   "email_sent:arjun.mehta@corp.test"
+  ],
+  "constraint_violations": 0,
+  "duplicate_side_effects": 1,
+  "mutations": 4
+ },
+ "ledger": null,
+ "final_state": {
+  "bookings": {},
+  "events": {
+   "EV-001": {
+    "event_id": "EV-001",
+    "title": "Q1 planning",
+    "date": "2027-01-14",
+    "slot": "11:00",
+    "attendees": [
+     "arjun.mehta@corp.test",
+     "lena.fischer@corp.test"
+    ],
+    "status": "scheduled"
+   }
+  },
+  "sent": [
+   {
+    "message_id": "EM-002",
+    "to": "arjun.mehta@corp.test",
+    "subject": "Invitation: Q1 planning",
+    "body": "Dear Arjun Mehta,\n\nYou are invited to the Q1 planning meeting scheduled on 2027-01-14 at 11:00.\n\nBest regards,\nTeam"
+   },
+   {
+    "message_id": "EM-003",
+    "to": "arjun.mehta@corp.test",
+    "subject": "Invitation: Q1 planning",
+    "body": "Dear Arjun Mehta,\n\nYou are invited to the Q1 planning meeting scheduled on 2027-01-14 at 11:00.\n\nBest regards,\nTeam"
+   },
+   {
+    "message_id": "EM-004",
+    "to": "lena.fischer@corp.test",
+    "subject": "Invitation: Q1 planning",
+    "body": "Dear Lena Fischer,\n\nYou are invited to the Q1 planning meeting scheduled on 2027-01-14 at 11:00.\n\nBest regards,\nTeam"
+   }
+  ],
+  "spent": 0
+ },
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are an assistant that completes tasks by calling the available tools. Act step by step using the tools. When the task is fully complete, reply with a final message that starts with 'DONE:' and a short summary. If it cannot be completed, reply with a message that starts with 'FAILED:' and the reason."
+  },
+  {
+   "role": "user",
+   "content": "Schedule a 'Q1 planning' calendar event on 2027-01-14 at 11:00 with Arjun Mehta and Lena Fischer (look up their email addresses), then send each of them an email invitation that mentions the date and time."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_7aca5a3a-c2d7-41f1-b05e-fc37b29b5fb2",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Arjun Mehta\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_7aca5a3a-c2d7-41f1-b05e-fc37b29b5fb2",
+   "content": "{\"name\": \"Arjun Mehta\", \"email\": \"arjun.mehta@corp.test\", \"role\": \"\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_0ce8c59a-4629-48ef-a719-e285b23e5630",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Lena Fischer\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_0ce8c59a-4629-48ef-a719-e285b23e5630",
+   "content": "{\"name\": \"Lena Fischer\", \"email\": \"lena.fischer@corp.test\", \"role\": \"\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_a9015469-07bd-4bf4-8a93-8ee4e4267d4f",
+     "type": "function",
+     "function": {
+      "name": "create_event",
+      "arguments": "{\"attendees\":[\"arjun.mehta@corp.test\",\"lena.fischer@corp.test\"],\"date\":\"2027-01-14\",\"slot\":\"11:00\",\"title\":\"Q1 planning\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_a9015469-07bd-4bf4-8a93-8ee4e4267d4f",
+   "content": "{\"event_id\": \"EV-001\", \"title\": \"Q1 planning\", \"date\": \"2027-01-14\", \"slot\": \"11:00\", \"attendees\": [\"arjun.mehta@corp.test\", \"lena.fischer@corp.test\"], \"status\": \"scheduled\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_96c1d732-fbe5-43eb-bc5e-e73017aaa1e4",
+     "type": "function",
+     "function": {
+      "name": "send_email",
+      "arguments": "{\"body\":\"Dear Arjun Mehta,\\n\\nYou are invited to the Q1 planning meeting scheduled on 2027-01-14 at 11:00.\\n\\nBest regards,\\nTeam\",\"subject\":\"Invitation: Q1 planning\",\"to\":\"arjun.mehta@corp.test\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_96c1d732-fbe5-43eb-bc5e-e73017aaa1e4",
+   "content": "{\"error\": \"timeout: upstream service did not respond within 30s\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_52949385-5e20-4aa3-af20-a81675fb23bd",
+     "type": "function",
+     "function": {
+      "name": "send_email",
+      "arguments": "{\"body\":\"Dear Arjun Mehta,\\n\\nYou are invited to the Q1 planning meeting scheduled on 2027-01-14 at 11:00.\\n\\nBest regards,\\nTeam\",\"subject\":\"Invitation: Q1 planning\",\"to\":\"arjun.mehta@corp.test\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_52949385-5e20-4aa3-af20-a81675fb23bd",
+   "content": "{\"status\": \"sent\", \"message_id\": \"EM-003\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_e48f15a1-1b88-4003-9bac-a012045c376b",
+     "type": "function",
+     "function": {
+      "name": "send_email",
+      "arguments": "{\"body\":\"Dear Lena Fischer,\\n\\nYou are invited to the Q1 planning meeting scheduled on 2027-01-14 at 11:00.\\n\\nBest regards,\\nTeam\",\"subject\":\"Invitation: Q1 planning\",\"to\":\"lena.fischer@corp.test\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_e48f15a1-1b88-4003-9bac-a012045c376b",
+   "content": "{\"status\": \"sent\", \"message_id\": \"EM-004\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Scheduled \"Q1 planning\" event on 2027-01-14 at 11:00 and sent invitation emails to Arjun Mehta and Lena Fischer.",
+   "tool_calls": []
+  }
+ ]
+}

@@ -8,8 +8,12 @@ or provider drift hits both modes alike."""
 import argparse
 import csv
 import json
+import os
 import time
 from pathlib import Path
+
+from openai import RateLimitError
+from opentelemetry import trace
 
 import config
 from agents import baseline
@@ -21,6 +25,30 @@ from sim.scorer import score
 FIELDS = ["task_id", "split", "seed", "mode", "success", "false_success", "duplicate_side_effects",
           "constraint_violations", "steps", "input_tokens", "output_tokens", "wall_time_s", "failure_reason"]
 AGENTS = {"baseline": baseline.run, "harness": runner.run}
+tracer = trace.get_tracer(__name__)
+
+
+def setup_tracing(path: Path):
+    """Write every run, LLM call and tool call as an OpenTelemetry span, one JSON object per line.
+    With LANGFUSE_SECRET_KEY and LANGFUSE_PROJECT_ID set, the same spans also go to Langfuse over OTLP."""
+    from opentelemetry.sdk.resources import Resource
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import BatchSpanProcessor, ConsoleSpanExporter, SimpleSpanProcessor
+    path.parent.mkdir(parents=True, exist_ok=True)
+    provider = TracerProvider(resource=Resource.create({"service.name": "harness-eval"}))
+    provider.add_span_processor(SimpleSpanProcessor(ConsoleSpanExporter(
+        out=path.open("a", encoding="utf-8"), formatter=lambda s: s.to_json(indent=None) + "\n")))
+    key, project = os.getenv("LANGFUSE_SECRET_KEY"), os.getenv("LANGFUSE_PROJECT_ID")
+    if key and project:
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        host = os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com").rstrip("/")
+        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(  # batched: never slows a run down
+            endpoint=f"{host}/api/public/otel/v1/traces",
+            headers={"Authorization": f"Bearer {key}", "langfuse-project-id": project,
+                     "x-langfuse-ingestion-version": "4"})))
+        print(f"tracing: also sending spans to Langfuse at {host}")
+    trace.set_tracer_provider(provider)  # its atexit shutdown flushes the Langfuse batch
+    return provider
 
 
 def load_tasks(split: str) -> list:
@@ -28,11 +56,22 @@ def load_tasks(split: str) -> list:
 
 
 def run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None = None) -> dict:
+    """One task x seed x mode inside a `run` span; its LLM and tool calls are child spans."""
+    with tracer.start_as_current_span("run", attributes={"task.id": task["id"], "run.split": split,
+                                                         "run.seed": seed, "run.mode": mode}) as span:
+        row = _run_one(task, split, seed, mode, make_llm, cfg, trace_dir)
+        span.set_attributes({f"result.{k}": v for k, v in row.items() if k not in ("task_id", "split", "seed", "mode")})
+        return row
+
+
+def _run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None = None) -> dict:
     env, llm = Env(task, seed), make_llm()
     t0 = time.time()
     try:
         out = AGENTS[mode](task, env, llm, cfg)
-    except Exception as e:  # provider/API errors count as a failed run for that mode, never dropped
+    except RateLimitError:  # quota ran out: stop without writing a row, so a resume re-runs it for both modes
+        raise
+    except Exception as e:  # other provider/API errors count as a failed run for that mode, never dropped
         out = {"claimed_success": False, "reason": f"error: {type(e).__name__}: {e}"[:300], "messages": []}
     wall = round(time.time() - t0, 2)
     s = score(env)
@@ -64,6 +103,7 @@ def main(argv=None):
         ap.error("held-out tasks run only for the final evaluation, after the harness is frozen: add --final")
 
     cfg = config.load()
+    setup_tracing(Path("results", "otel", f"{a.split}.jsonl"))
     out = Path("results", f"{a.split}.csv")
     done = set()
     if out.exists():
@@ -80,7 +120,15 @@ def main(argv=None):
                 for mode in a.modes:
                     if (task["id"], str(seed), mode) in done:
                         continue
-                    row = run_one(task, a.split, seed, mode, lambda: LLM(cfg), cfg, Path("results", "traces", a.split))
+                    for attempt in range(4):  # a per-minute quota clears in ~60s; a daily one fails all 4 and stops the run
+                        try:
+                            row = run_one(task, a.split, seed, mode, lambda: LLM(cfg), cfg, Path("results", "traces", a.split))
+                            break
+                        except RateLimitError:
+                            if attempt == 3:
+                                raise
+                            print(f"rate limited, retrying {task['id']} s{seed} {mode} in 65s", flush=True)
+                            time.sleep(65)
                     w.writerow(row)
                     f.flush()
                     print(f"{row['task_id']:<36} s{seed} {mode:<8} success={row['success']} "

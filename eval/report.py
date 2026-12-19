@@ -27,6 +27,10 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
         "tokens_per_success": (g.tokens.sum() / g.success.sum().replace(0, float("nan"))).round(0),
         "mean_wall_s": g.wall_time_s.mean().round(1),
     })
+    # completion_rate is pass@1. Over the k seeds of each task: pass@k = solved on at least one seed,
+    # pass^k = solved on every seed (reliability).
+    per_task = df.groupby(["split", "mode", "task_id"]).success.agg(["max", "min"]).groupby(["split", "mode"]).mean()
+    t["pass_at_k"], t["pass_hat_k"] = per_task["max"].round(3), per_task["min"].round(3)
     return t.reset_index()
 
 
@@ -50,7 +54,10 @@ def main():
     per_task = df.pivot_table(index=["split", "task_id"], columns="mode", values="success", aggfunc="mean").round(2)
     reasons = (df[df.success == 0].assign(reason=df.failure_reason.fillna("").str.split(";"))
                .explode("reason").query("reason != ''").groupby(["mode", "reason"]).size().rename("count"))
-    md = ["# Results", "", "Success is decided only by `sim/scorer.py` against final world state.", "",
+    k = int(df.groupby(["split", "mode", "task_id"]).size().max())
+    md = ["# Results", "", "Success is decided only by `sim/scorer.py` against final world state.",
+          f"`completion_rate` is pass@1. With k = {k} seeds per task, `pass_at_k` is the share of tasks solved "
+          "on at least one seed and `pass_hat_k` the share solved on every seed.", "",
           "## Summary", "", s.to_markdown(index=False), "", "## Paired outcomes (same task and seed)", "",
           p.to_markdown(index=False), "", "## Completion rate per task", "", per_task.to_markdown(), "",
           "## Failure reasons", "", reasons.reset_index().to_markdown(index=False), ""]
