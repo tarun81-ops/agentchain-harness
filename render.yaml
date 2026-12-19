@@ -16,7 +16,7 @@ services:
       - key: HARNESS_TOKEN          # random value made by Render; copy it from the service's Environment tab
         generateValue: true
       - key: HARNESS_ALLOWED_ORIGINS
-        value: https://agentchain-harness-web-git-main-tarunverma0119-6342.vercel.app
+        value: https://agentchain-harness-web-onyo.vercel.app,https://agentchain-harness-web-git-main-tarunverma0119-6342.vercel.app
       - key: NVIDIA_API_KEY         # entered in the dashboard, never committed
         sync: false
       - key: OLOSTEP_API_KEY
