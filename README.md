@@ -4,12 +4,39 @@ A reusable, task-agnostic execution harness that helps an LLM agent finish unfam
 tool-using tasks despite interruptions, compared against the **same model with the same
 tools, tasks and limits** running a plain ReAct loop.
 
+## Pitch
+**An execution harness that wraps a tool-using LLM agent and makes it finish tasks reliably when tools time
+out, return ambiguous results, change goals mid-task or carry injected instructions.** The model is reached
+through an ordinary API key. The value is in what the harness does *between* the model and its tools:
+
+```
+        plain agent (baseline)               with the harness
+  LLM ──► tool call ──► tool          LLM ──► HARNESS ──► tool
+                                                │
+                                  • timed out? check state before retrying
+                                  • already done? don't do it twice
+                                  • breaks a rule (e.g. budget)? block it
+                                  • tool output giving orders? quarantine it
+                                  • claims DONE? demand evidence first
+```
+
+| Part | What it is | Role |
+|---|---|---|
+| `harness/` | The layer between model and tools | **The product** |
+| `agents/baseline.py` | The same model without that layer | The comparison |
+| `sim/`, `tasks/`, `eval/` | Tools that fail on purpose, tasks, ground-truth scoring | The evidence |
+
+**Same model, same tools, same limits** (dev split, `gemini-3.5-flash-lite`, 52 of 60 runs, see
+[`results/report.md`](results/report.md)): harness **26/26** completed vs baseline **18/26**; **0** false "DONE"
+claims vs **8**; **0** duplicate actions vs **3**; in no paired run did the baseline succeed where the harness
+failed. The cost is about 1.6× the tokens per successful task. Held-out results come after the harness is frozen.
+
 ## Setup (PowerShell)
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env      # then put your Groq or Gemini key in .env
+Copy-Item .env.example .env      # then put your Gemini (or other OpenAI-compatible) key in .env
 pytest
 ```
 

@@ -1,7 +1,5 @@
 """Mid-run goal changes: when a tool result carries a notice, record it verbatim in the ledger
 and ask the model to re-plan. Unaffected subgoals keep their status; only affected ones reopen."""
-import json
-
 from harness.injection import MARKER
 from harness.ledger import _strs, parse_json
 

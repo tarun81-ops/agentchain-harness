@@ -1,5 +1,3 @@
-import sqlite3
-
 from harness import changes
 from harness.journal import Journal
 from harness.ledger import Ledger
