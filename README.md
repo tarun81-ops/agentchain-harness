@@ -50,6 +50,21 @@ streamlit run dashboard/app.py                              # side-by-side demo
 # Final run only, after the harness is frozen (tag v1.0-harness-frozen):
 python -m eval.run --split heldout --seeds 0 1 2 --final
 ```
+## Web app: Agent Arena
+```powershell
+python -m web.server            # -> http://127.0.0.1:8000 (or set PORT)
+```
+| Page | What it does |
+|---|---|
+| Models & API Keys | Add OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter or any OpenAI-compatible endpoint. Each key is tested with a tiny request before saving, Fernet-encrypted in `data/arena.db` (git-ignored), and never sent back to the browser. |
+| Task Builder | Preset task, or a custom instruction in a preset's tool environment (unscored: no ground truth). Choose models, baseline and/or harness, trials, which harness mechanisms are on, and limits (LLM calls, wall time, token budget, tool calls, context cap). |
+| Run Agent | One-click run of a preset, plus a web question answered through the harness with the real Olostep tools. |
+| Execution Monitor | Live timeline over Server-Sent Events: every LLM call, tool call, harness decision (checkpoint, duplicate prevented, uncertain outcome, guard block, goal change, DONE rejected) and scorer result. |
+| Benchmarks | Per model and condition: completion, false DONE, duplicate-action rate, execution-failure rate, recovery rate (success where a fault fired), time, tokens, LLM calls, cost per success. Export as CSV. |
+| Execution History | Every run (`results/web/<id>.json`, git-ignored) plus the committed CLI traces. |
+
+`tasks/demo/demo_event_management.json` is the showcase: book a hall within ₹50,000, invite three speakers, while the booking API times out after succeeding, the calendar write is silently lost, and a speaker changes availability after the first email.
+
 `eval.run` is resumable (finished rows are skipped) and alternates modes per task/seed.
 Raw CSVs and JSON traces under `results/` are committed.
 

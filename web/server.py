@@ -2,6 +2,7 @@
 Binds to 127.0.0.1 only: it holds API keys and starts paid model calls."""
 import itertools
 import json
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -201,4 +202,4 @@ def main(port: int = 8000):
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 8000)
+    main(int(sys.argv[1]) if len(sys.argv) > 1 else int(os.getenv("PORT") or 8000))

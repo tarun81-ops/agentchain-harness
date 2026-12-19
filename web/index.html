@@ -3,229 +3,617 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Harness vs baseline</title>
+<title>Agent Arena · Harness</title>
 <style>
-  :root { --fg:#111827; --muted:#6b7280; --line:#e5e7eb; --soft:#f7f7f8; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; }
-  * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.5 Inter, system-ui, sans-serif; color:var(--fg); background:#fff; }
-  main { max-width:1200px; margin:0 auto; padding:24px; }
-  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:24px 0 8px; }
+  :root { --bg:#0b0c0e; --panel:#121417; --panel2:#171a1e; --line:#24272d; --fg:#e6e7ea; --muted:#8b9099;
+          --ok:#3fb950; --bad:#f85149; --warn:#d29922; --rec:#58a6ff; --acc:#8b93ff; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 Inter, ui-sans-serif, system-ui, sans-serif; }
+  a { color:var(--acc); }
+  .app { display:grid; grid-template-columns:220px 1fr; min-height:100vh; }
+  aside { border-right:1px solid var(--line); padding:18px 12px; position:sticky; top:0; height:100vh; }
+  .brand { font-weight:650; font-size:15px; padding:0 10px 4px; }
+  .brand small { display:block; color:var(--muted); font-weight:400; font-size:12px; }
+  nav { display:flex; flex-direction:column; gap:2px; margin-top:18px; }
+  nav button { text-align:left; border:0; background:none; color:var(--muted); font:inherit; padding:7px 10px; border-radius:6px; cursor:pointer; }
+  nav button:hover { background:var(--panel2); color:var(--fg); }
+  nav button[aria-current=page] { background:var(--panel2); color:var(--fg); font-weight:550; }
+  main { padding:28px 32px; max-width:1280px; width:100%; min-width:0; }
+  @media (max-width:860px) { .app { grid-template-columns:1fr; } aside { position:static; height:auto; } nav { flex-direction:row; flex-wrap:wrap; } main { padding:18px; } }
+  h1 { font-size:20px; margin:0 0 4px; font-weight:620; } h2 { font-size:14px; margin:26px 0 10px; font-weight:600; }
   .muted { color:var(--muted); font-size:13px; }
-  nav { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:20px 0; }
-  nav button { border:0; background:none; padding:8px 14px; font:inherit; cursor:pointer; border-bottom:2px solid transparent; color:var(--muted); }
-  nav button[aria-selected=true] { color:var(--fg); border-color:var(--fg); font-weight:600; }
   section[hidden] { display:none; }
-  .cards { display:flex; flex-wrap:wrap; gap:12px; }
-  .card { border:1px solid var(--line); border-radius:6px; padding:12px 16px; min-width:170px; }
-  .card b { display:block; font-size:22px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; } .grid3 { display:grid; grid-template-columns:2fr 1fr; gap:16px; }
+  @media (max-width:1000px) { .grid2, .grid3 { grid-template-columns:1fr; } }
+  .cards { display:flex; flex-wrap:wrap; gap:10px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; min-width:140px; flex:1; }
+  .card .k { color:var(--muted); font-size:12px; } .card b { display:block; font-size:20px; font-weight:600; margin-top:2px; }
   .up { color:var(--ok); } .down { color:var(--bad); }
   table { border-collapse:collapse; width:100%; font-size:13px; }
-  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
-  th { background:var(--soft); font-weight:600; }
+  th, td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:var(--panel2); }
   .scroll { overflow-x:auto; }
   .row { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
-  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
-  select, input, .btn { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--fg); }
-  .btn { background:var(--fg); color:#fff; border-color:var(--fg); cursor:pointer; }
+  .form { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:12px; }
+  label { display:flex; flex-direction:column; gap:5px; font-size:12px; color:var(--muted); }
+  label.check { flex-direction:row; align-items:flex-start; gap:8px; color:var(--fg); font-size:13px; }
+  label.check input { margin-top:3px; }
+  select, input, textarea { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+  textarea { min-height:96px; resize:vertical; width:100%; }
+  input:focus, select:focus, textarea:focus, button:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  .btn { font:inherit; padding:7px 14px; border-radius:6px; border:1px solid var(--fg); background:var(--fg); color:var(--bg); cursor:pointer; font-weight:550; text-decoration:none; }
+  .btn.ghost { background:transparent; color:var(--fg); border-color:var(--line); font-weight:450; }
+  .btn.small { padding:3px 9px; font-size:12px; }
   .btn:disabled { opacity:.5; cursor:wait; }
-  .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
-  @media (max-width:800px) { .pair { grid-template-columns:1fr; } }
-  .run { border:1px solid var(--line); border-radius:6px; padding:14px; min-width:0; }
-  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; margin-left:6px; color:#fff; }
-  .badge.ok { background:var(--ok); } .badge.bad { background:var(--bad); } .badge.warn { background:var(--warn); }
-  details { margin-top:8px; } summary { cursor:pointer; font-weight:500; }
-  pre { background:var(--soft); padding:8px; border-radius:6px; white-space:pre-wrap; word-break:break-word; font:12px/1.4 ui-monospace, monospace; margin:6px 0; max-height:320px; overflow:auto; }
-  .call { font:12px ui-monospace, monospace; background:#eef2ff; padding:4px 6px; border-radius:4px; margin:6px 0; word-break:break-word; }
-  .user { color:var(--muted); font-size:12px; white-space:pre-wrap; }
-  .bars { display:flex; flex-direction:column; gap:6px; max-width:520px; }
-  .bar { display:grid; grid-template-columns:140px 1fr 48px; align-items:center; gap:8px; font-size:13px; }
-  .bar span { height:14px; border-radius:3px; background:var(--fg); }
-  .bar span.baseline { background:#9ca3af; }
-  .error { color:var(--bad); }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; margin-left:6px; border:1px solid currentColor; }
+  .badge.ok { color:var(--ok); } .badge.bad { color:var(--bad); } .badge.warn { color:var(--warn); } .badge.rec { color:var(--rec); } .badge.info { color:var(--muted); }
+  details { margin-top:8px; } summary { cursor:pointer; color:var(--muted); font-size:13px; }
+  pre { background:var(--bg); border:1px solid var(--line); padding:8px; border-radius:6px; white-space:pre-wrap; word-break:break-word; font:12px/1.45 ui-monospace, SFMono-Regular, monospace; margin:6px 0; max-height:320px; overflow:auto; color:#c9ccd1; }
+  .call { font:12px ui-monospace, monospace; color:var(--acc); word-break:break-word; }
+  .error { color:var(--bad); } .note { color:var(--warn); font-size:13px; }
+  .bars { display:flex; flex-direction:column; gap:8px; }
+  .bar { display:grid; grid-template-columns:220px 1fr 52px; align-items:center; gap:10px; font-size:13px; }
+  .bar .track { background:var(--panel2); border-radius:4px; height:12px; }
+  .bar .fill { height:12px; border-radius:4px; background:var(--acc); transition:width .4s; }
+  .bar .fill.baseline { background:#5b6070; }
+  .timeline { max-height:560px; overflow:auto; display:flex; flex-direction:column; }
+  .ev { display:grid; grid-template-columns:52px 14px 1fr; gap:8px; padding:5px 0; border-bottom:1px solid var(--line); font-size:13px; animation:fade .25s; }
+  .ev.has { cursor:pointer; } .ev:hover { background:var(--panel2); }
+  .ev .t { color:var(--muted); font:12px ui-monospace, monospace; padding-top:1px; }
+  .dot { width:9px; height:9px; border-radius:50%; margin-top:6px; background:var(--muted); }
+  .dot.ok { background:var(--ok); } .dot.bad { background:var(--bad); } .dot.warn { background:var(--warn); } .dot.rec { background:var(--rec); } .dot.acc { background:var(--acc); }
+  .ev .body { min-width:0; word-break:break-word; } .ev .sub { color:var(--muted); font-size:12px; }
+  .ev pre { display:none; } .ev.open pre { display:block; }
+  @keyframes fade { from { opacity:0; transform:translateY(2px); } to { opacity:1; } }
+  @media (prefers-reduced-motion: reduce) { .ev { animation:none; } .bar .fill { transition:none; } }
+  .kv { display:grid; grid-template-columns:160px 1fr; gap:6px 12px; font-size:13px; } .kv > div:nth-child(odd) { color:var(--muted); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-bottom:8px; }
+  .legend span { display:flex; align-items:center; gap:5px; } .legend .dot { margin:0; }
 </style>
 </head>
 <body>
+<div class="app">
+  <aside>
+    <div class="brand">Agent Arena<small>Harness · reliability layer for LLM agents</small></div>
+    <nav aria-label="Main">
+      <button data-page="dashboard" aria-current="page">Dashboard</button>
+      <button data-page="models">Models &amp; API Keys</button>
+      <button data-page="builder">Task Builder</button>
+      <button data-page="run">Run Agent</button>
+      <button data-page="monitor">Execution Monitor</button>
+      <button data-page="bench">Benchmarks</button>
+      <button data-page="history">Execution History</button>
+      <button data-page="settings">Settings</button>
+    </nav>
+  </aside>
 <main>
-  <h1>Execution harness vs ReAct baseline</h1>
-  <div class="muted">Same model, temperature, tools, tasks, step budget and context cap. Only the simulator's scorer, checking the final world state, decides success.</div>
 
-  <nav role="tablist">
-    <button role="tab" aria-selected="true" data-tab="search">Search</button>
-    <button role="tab" aria-selected="false" data-tab="results">Results</button>
-    <button role="tab" aria-selected="false" data-tab="traces">Traces</button>
-    <button role="tab" aria-selected="false" data-tab="live">Run live</button>
-  </nav>
+<section id="dashboard">
+  <h1>Dashboard</h1>
+  <p class="muted">Same model, tools, tasks and limits, with and without the harness. Success is decided only by the simulator's scorer from the final world state, never by the model's own claim.</p>
+  <div id="dash-cards" class="cards" style="margin-top:14px"></div>
+  <h2>Committed benchmark (eval CLI, dev split)</h2>
+  <div id="headline"></div>
+  <div class="panel" style="margin-top:12px"><div id="bars" class="bars"></div></div>
+  <h2>Recent runs from this app</h2>
+  <div class="panel scroll"><table id="dash-recent"></table></div>
+</section>
 
-  <section id="search">
+<section id="models" hidden>
+  <h1>Models &amp; API Keys</h1>
+  <p class="muted">Every provider is reached through its OpenAI-compatible endpoint, so the harness and the baseline use one client for all of them. Keys are tested with a tiny request before saving, stored encrypted on the server, and never sent back to the browser.</p>
+  <div class="panel" style="margin-top:14px">
+    <form id="model-form" class="form" autocomplete="off">
+      <label>Provider <select id="m-provider" name="provider"></select></label>
+      <label>Display name <input name="name" maxlength="80" placeholder="optional"></label>
+      <label>Model name <input name="model" required placeholder="e.g. gpt-4o-mini"></label>
+      <label>API key <input name="api_key" type="password" required autocomplete="new-password"></label>
+      <label>Base URL <input id="m-base" name="base_url"></label>
+      <label>Temperature <input name="temperature" type="number" min="0" max="2" step="0.1" value="0"></label>
+      <label>Max tokens / call <input name="max_tokens" type="number" min="16" max="32768" value="1024"></label>
+      <label>Timeout (s) <input name="timeout" type="number" min="1" max="600" value="60"></label>
+      <label>Price in ($ / 1M tok) <input name="price_in" type="number" min="0" step="0.01" placeholder="optional"></label>
+      <label>Price out ($ / 1M tok) <input name="price_out" type="number" min="0" step="0.01" placeholder="optional"></label>
+      <div class="row" style="align-self:end"><button class="btn" id="m-save">Test &amp; save</button></div>
+    </form>
+    <p id="m-status" class="muted" role="status"></p>
+  </div>
+  <h2>Connected models</h2>
+  <div class="panel scroll"><table id="model-table"></table></div>
+</section>
+
+<section id="builder" hidden>
+  <h1>Task Builder</h1>
+  <p class="muted">Pick a preset task, or keep its tool environment and faults and write your own instruction. Preset tasks are scored against ground truth. A custom instruction has none, so its runs are shown as unscored.</p>
+  <div class="grid3" style="margin-top:14px">
+    <div class="panel">
+      <div class="form" style="grid-template-columns:1fr">
+        <label>Task / environment <select id="b-task"></select></label>
+        <div id="b-env" class="muted"></div>
+        <label>Instruction <textarea id="b-instruction" maxlength="2000"></textarea></label>
+        <div id="b-custom" class="note" hidden>Custom instruction: runs are not scored (no ground truth). The world, tools and faults of the preset stay the same.</div>
+      </div>
+      <h2>Models</h2><div id="b-models" class="form"></div>
+      <h2>Conditions</h2>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="b-baseline" checked> Without harness (baseline)</label>
+        <label class="check"><input type="checkbox" id="b-harness" checked> With harness</label>
+        <label>Trials (seeds 0…n-1) <input id="b-trials" type="number" min="1" max="10" value="1" style="width:110px"></label>
+        <label>Label <input id="b-label" maxlength="80" placeholder="optional"></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2 style="margin-top:0">Harness mechanisms</h2><div id="b-features"></div>
+      <h2>Execution limits <span class="muted">(same for every condition)</span></h2><div id="b-limits" class="form" style="grid-template-columns:1fr 1fr"></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:16px"><button class="btn" id="b-start">Start run</button><span id="b-status" class="muted" role="status"></span></div>
+</section>
+
+<section id="run" hidden>
+  <h1>Run Agent</h1>
+  <p class="muted">Quick start: one preset task, one model, live monitoring. Use the Task Builder for several trials or models, or to switch harness mechanisms.</p>
+  <div class="panel" style="margin-top:14px">
+    <div class="row">
+      <label style="flex:1;min-width:260px">Task <select id="r-task"></select></label>
+      <label>Model <select id="r-model"></select></label>
+      <label>Condition <select id="r-modes"><option value="both">Both (side by side)</option><option value="harness">With harness</option><option value="baseline">Without harness</option></select></label>
+      <button class="btn" id="r-start">Run</button>
+    </div>
+    <p id="r-instruction" class="muted"></p>
+    <p id="r-status" class="muted" role="status"></p>
+  </div>
+  <h2>Ask the web (real Olostep tools, harness on)</h2>
+  <div class="panel">
     <form id="ask-form" class="row">
-      <label style="flex:1">Ask anything. The LLM searches the web through the harness.
-        <input id="query" maxlength="500" required placeholder="e.g. How many players does each team field in a rugby union match?"></label>
+      <label style="flex:1;min-width:260px">Question <input id="query" maxlength="500" required placeholder="e.g. How many players does each team field in a rugby union match?"></label>
+      <label>Model <select id="ask-model"></select></label>
       <button id="ask" class="btn">Search</button>
     </form>
     <p id="ask-status" class="muted" role="status"></p>
     <div id="ask-result"></div>
-  </section>
+  </div>
+</section>
 
-  <section id="results" hidden>
-    <div id="headline"></div>
-    <h2>Completion rate</h2><div id="bars" class="bars"></div>
-    <h2>Summary</h2><div class="scroll"><table id="summary"></table></div>
-    <h2>Paired outcomes</h2><div class="scroll"><table id="paired"></table></div>
-  </section>
-
-  <section id="traces" hidden>
-    <label>Run <select id="run-select"></select></label>
-    <div id="trace-pair" class="pair"></div>
-  </section>
-
-  <section id="live" hidden>
-    <div class="row">
-      <label>Dev task <select id="task-select"></select></label>
-      <label>Seed <input id="seed" type="number" min="0" value="0" style="width:90px"></label>
-      <button id="go" class="btn">Run both</button>
+<section id="monitor" hidden>
+  <div class="row" style="justify-content:space-between">
+    <div style="flex:1;min-width:280px"><h1>Execution Monitor</h1><p class="muted" id="mon-sub">Pick a run.</p></div>
+    <div class="row"><label>Run <select id="mon-select"></select></label><button class="btn ghost" id="mon-cancel" hidden>Cancel</button></div>
+  </div>
+  <div id="mon-cards" class="cards" style="margin-top:10px"></div>
+  <div id="mon-results" class="cards" style="margin-top:10px"></div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="panel"><h2 style="margin-top:0">Live execution timeline</h2>
+      <div class="legend"><span><i class="dot ok"></i>success</span><span><i class="dot warn"></i>warning</span><span><i class="dot bad"></i>failure</span><span><i class="dot rec"></i>harness recovery</span><span><i class="dot acc"></i>milestone</span></div>
+      <div class="row" style="margin-bottom:6px"><label>Show <select id="mon-filter"><option value="">all runs</option></select></label></div>
+      <div id="timeline" class="timeline"></div></div>
+    <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div class="panel"><h2 style="margin-top:0">Harness activity</h2><div id="activity" class="timeline" style="max-height:260px"></div></div>
+      <div class="panel"><h2 style="margin-top:0">Agent responses &amp; tool calls <span class="muted">(click to inspect)</span></h2><div id="responses" class="timeline" style="max-height:300px"></div></div>
     </div>
-    <p id="instruction" class="muted"></p>
-    <p id="live-status" class="muted" role="status"></p>
-    <div id="live-pair" class="pair"></div>
-  </section>
+  </div>
+</section>
+
+<section id="bench" hidden>
+  <h1>Benchmarks</h1>
+  <p class="muted">Pick a finished run from this app. Rates leave out runs lost to provider errors. Recovery rate is the success rate among runs where a fault actually fired. Cost needs prices on the model.</p>
+  <div class="row" style="margin-top:12px"><label>Run <select id="bench-select"></select></label><a id="bench-export" class="btn ghost" href="#">Export CSV</a></div>
+  <div id="bench-head" class="cards" style="margin-top:14px"></div>
+  <div class="panel" style="margin-top:14px"><h2 style="margin-top:0">Completion rate</h2><div id="bench-bars" class="bars"></div></div>
+  <h2>Metrics</h2><div class="panel scroll"><table id="bench-table"></table></div>
+  <h2>Committed eval results (all splits run so far)</h2>
+  <div class="panel scroll"><table id="summary"></table></div>
+  <h2>Paired outcomes (same task and seed)</h2><div class="panel scroll"><table id="paired"></table></div>
+</section>
+
+<section id="history" hidden>
+  <h1>Execution History</h1>
+  <div class="panel scroll" style="margin-top:14px"><table id="hist-table"></table></div>
+  <h2>Committed traces (eval CLI)</h2>
+  <label>Run <select id="run-select"></select></label>
+  <div id="trace-pair" class="grid2" style="margin-top:12px"></div>
+</section>
+
+<section id="settings" hidden>
+  <h1>Settings</h1>
+  <div class="grid2" style="margin-top:14px">
+    <div class="panel"><h2 style="margin-top:0">Default execution limits (.env)</h2><div id="set-limits" class="kv"></div>
+      <p class="muted">Change them in <code>.env</code> (MAX_STEPS, MAX_WALL_S, MAX_TOTAL_TOKENS, MAX_TOOL_CALLS, MAX_CONTEXT_TOKENS) or per run in the Task Builder.</p></div>
+    <div class="panel"><h2 style="margin-top:0">Data &amp; security</h2><div class="kv">
+      <div>API keys</div><div>Fernet-encrypted in <code>data/arena.db</code>; key in <code>data/secret.key</code> or <code>ARENA_SECRET_KEY</code>. <code>data/</code> is git-ignored.</div>
+      <div>Run records</div><div><code>results/web/&lt;run&gt;.json</code> (events, scores, transcripts)</div>
+      <div>Server</div><div>Listens on 127.0.0.1 only</div>
+      <div>Tools</div><div>Booking, calendar, email, contacts and budget are a <b>simulator</b> with injected faults. Only the web tools call a real service (Olostep, recorded and replayed so trials match).</div>
+    </div></div>
+  </div>
+  <h2>Harness mechanisms</h2><div class="panel"><div id="set-features" class="kv"></div></div>
+</section>
+
 </main>
+</div>
 
 <script>
 const $ = s => document.querySelector(s);
 const el = (tag, props = {}, ...kids) => {  // textContent only: tool output may carry attacker text
   const n = Object.assign(document.createElement(tag), props);
-  n.append(...kids.filter(k => k != null));
+  n.append(...kids.filter(k => k != null && k !== false));
   return n;
 };
-const api = async (url, opts) => {
-  const r = await fetch(url, opts), j = await r.json();
+const api = async (url, body) => {
+  const r = await fetch(url, body === undefined ? undefined : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 };
 const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+const num = v => v == null ? "–" : Number(v).toLocaleString();
+const badge = (txt, cls) => el("span", { className: "badge " + cls, textContent: txt });
+const card = (k, v, sub, cls) => el("div", { className: "card" }, el("div", { className: "k", textContent: k }), el("b", { textContent: v }), sub ? el("div", { className: cls || "muted", textContent: sub }) : null);
+const json = (title, v) => v ? el("details", {}, el("summary", { textContent: title }), el("pre", { textContent: JSON.stringify(v, null, 1) })) : null;
+const when = t => new Date(t * 1000).toLocaleString();
+const say = (node, msg, bad) => { node.className = bad ? "error" : "muted"; node.textContent = msg; };
+const S = { models: [], tasks: [], meta: null, history: [] };
 
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
-  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== b.dataset.tab);
-});
-
-function table(node, rows, cols) {
+function table(node, rows, cols, onclick) {
   node.replaceChildren(
     el("tr", {}, ...Object.values(cols).map(c => el("th", { textContent: c[0] }))),
-    ...rows.map(r => el("tr", {}, ...Object.entries(cols).map(([k, c]) => el("td", { textContent: (c[1] || (v => v ?? "–"))(r[k]) })))));
+    ...rows.map(r => {
+      const tr = el("tr", { className: onclick ? "click" : "" }, ...Object.entries(cols).map(([k, c]) => {
+        const v = (c[1] || (x => x ?? "–"))(r[k], r);
+        return el("td", {}, v instanceof Node ? v : String(v));
+      }));
+      if (onclick) tr.onclick = () => onclick(r);
+      return tr;
+    }));
+  if (!rows.length) node.append(el("tr", {}, el("td", { className: "muted", textContent: "Nothing yet." })));
 }
 
-async function loadResults() {
-  const { summary, paired } = await api("/api/summary");
-  if (!summary.length) { $("#headline").textContent = "No results yet. Run python -m eval.run --split dev first."; return; }
-  const bySplit = {};
-  summary.forEach(r => (bySplit[r.split] ??= {})[r.mode] = r);
-  $("#headline").replaceChildren(...Object.entries(bySplit).filter(([, m]) => m.baseline && m.harness).map(([split, { baseline: b, harness: h }]) => {
-    const card = (label, val, diff, lowerBetter) => el("div", { className: "card" },
-      el("div", { className: "muted", textContent: label }), el("b", { textContent: val }),
-      el("div", { className: diff === 0 ? "muted" : (diff > 0) !== lowerBetter ? "up" : "down", textContent: `${diff > 0 ? "+" : ""}${diff} vs baseline` }));
-    const d = (k, scale = 1) => Math.round((h[k] - b[k]) * scale);
-    return el("div", {}, el("p", { className: "muted", textContent: `${split} split · ${h.runs} paired runs` }),
-      el("div", { className: "cards" },
-        card("Completion", pct(h.completion_rate), d("completion_rate", 100), false),
-        card("False successes", h.false_successes, d("false_successes"), true),
-        card("Duplicate side effects", h.duplicate_side_effects, d("duplicate_side_effects"), true),
-        card("pass^k", pct(h.pass_hat_k), d("pass_hat_k", 100), false)));
-  }));
-  $("#bars").replaceChildren(...summary.map(r => el("div", { className: "bar" },
-    el("div", { textContent: `${r.split} · ${r.mode}` }),
-    el("div", {}, el("span", { className: r.mode, style: `display:block;width:${(r.completion_rate || 0) * 100}%` })),
-    el("div", { textContent: pct(r.completion_rate) }))));
-  table($("#summary"), summary, {
-    split: ["Split"], mode: ["Mode"], runs: ["Runs"], successes: ["Successes"], completion_rate: ["Completion", pct],
-    false_successes: ["False successes"], duplicate_side_effects: ["Duplicates"], constraint_violations: ["Violations"],
-    mean_steps: ["Steps"], tokens_per_success: ["Tokens / success", v => v == null ? "–" : Math.round(v).toLocaleString()],
-    mean_wall_s: ["Wall time", v => v + " s"], pass_at_k: ["pass@k", pct], pass_hat_k: ["pass^k", pct],
+function go(page) {
+  document.querySelectorAll("nav button").forEach(b => b.dataset.page === page ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== page);
+  const load = { dashboard: loadDashboard, models: loadModels, history: loadHistory, bench: loadBench, monitor: loadMonitorList }[page];
+  load?.().catch(e => $("#" + page).prepend(el("p", { className: "error", textContent: e.message })));
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => go(b.dataset.page));
+
+const modelName = id => (S.models.find(m => m.id === id) || {}).name || id;
+const modelOptions = sel => sel.replaceChildren(...(S.models.length ? S.models.map(m => el("option", { value: m.id, textContent: m.name })) : [el("option", { value: "", textContent: "Add a model first" })]));
+
+// ---------- dashboard ----------
+async function loadDashboard() {
+  const [{ summary }, hist] = await Promise.all([api("/api/summary"), api("/api/history")]);
+  S.history = hist;
+  const dev = Object.fromEntries(summary.filter(r => r.split === "dev").map(r => [r.mode, r]));
+  const active = hist.filter(h => h.status === "running" || h.status === "queued").length;
+  $("#dash-cards").replaceChildren(card("Connected models", S.models.length), card("Runs in this app", hist.length),
+    card("Active runs", active), card("Preset tasks", S.tasks.length));
+  if (dev.baseline && dev.harness) {
+    const b = dev.baseline, h = dev.harness, d = Math.round((h.completion_rate - b.completion_rate) * 100);
+    $("#headline").replaceChildren(el("div", { className: "cards" },
+      card("Completion (harness)", pct(h.completion_rate), `${d >= 0 ? "+" : ""}${d} pts vs baseline ${pct(b.completion_rate)}`, d >= 0 ? "up" : "down"),
+      card("False 'DONE' claims", h.false_successes, `baseline ${b.false_successes}`, h.false_successes <= b.false_successes ? "up" : "down"),
+      card("Duplicate actions", h.duplicate_side_effects, `baseline ${b.duplicate_side_effects}`, h.duplicate_side_effects <= b.duplicate_side_effects ? "up" : "down"),
+      card("pass^k (every seed)", pct(h.pass_hat_k), `baseline ${pct(b.pass_hat_k)}`),
+      card("Tokens / success", num(h.tokens_per_success), `baseline ${num(b.tokens_per_success)}`)));
+  } else $("#headline").replaceChildren(el("p", { className: "muted", textContent: "No committed results yet: python -m eval.run --split dev" }));
+  bars($("#bars"), summary.map(r => ({ label: `${r.split} · ${r.mode}`, mode: r.mode, v: r.completion_rate })));
+  table($("#dash-recent"), hist.slice(0, 6), histCols(), openRun);
+}
+
+function bars(node, rows) {
+  node.replaceChildren(...rows.map(r => el("div", { className: "bar" }, el("div", { textContent: r.label }),
+    el("div", { className: "track" }, el("div", { className: "fill " + r.mode, style: `width:${(r.v || 0) * 100}%` })),
+    el("div", { textContent: pct(r.v) }))));
+}
+
+// ---------- models ----------
+async function loadModels() {
+  S.models = await api("/api/models");
+  table($("#model-table"), S.models, {
+    name: ["Name"], provider: ["Provider"], model: ["Model"], key_hint: ["Key", v => "••••" + v],
+    status: ["Status", v => badge(v === "ok" ? "connected" : v, v === "ok" ? "ok" : v === "error" ? "bad" : "info")],
+    temperature: ["Temp"], max_tokens: ["Max tok"], timeout: ["Timeout", v => v + " s"],
+    price_in: ["$ in/out per 1M", (v, r) => v == null ? "–" : `${v} / ${r.price_out}`],
+    id: ["", (id, r) => el("span", {},
+      el("button", { className: "btn ghost small", textContent: "Test", onclick: async e => {
+        e.target.disabled = true; e.target.textContent = "…";
+        const t = await api("/api/models/test", { id }).catch(err => ({ status: err.message }));
+        say($("#m-status"), t.status === "ok" ? `${r.name}: connected` : `${r.name}: ${t.status}`, t.status !== "ok");
+        loadModels(); } }), " ",
+      r.provider === "env" ? null : el("button", { className: "btn ghost small", textContent: "Delete", onclick: async () => {
+        if (confirm(`Delete ${r.name}? Its encrypted key is removed.`)) { await api("/api/models/delete", { id }); loadModels(); } } }))],
   });
-  table($("#paired"), paired, { split: ["Split"], pairs: ["Pairs"], harness_only: ["Harness only"],
-    baseline_only: ["Baseline only"], both: ["Both"], neither: ["Neither"] });
+  for (const s of ["#r-model", "#ask-model"]) modelOptions($(s));
+  renderBuilderModels();
 }
 
-const badge = (txt, cls) => el("span", { className: "badge " + cls, textContent: txt });
-const json = (title, v) => v ? el("details", {}, el("summary", { textContent: title }), el("pre", { textContent: JSON.stringify(v, null, 1) })) : null;
-const stat = ([k, v]) => el("div", { className: "card" }, el("div", { className: "muted", textContent: k }), el("b", { textContent: v }));
+$("#m-provider").onchange = () => { $("#m-base").placeholder = S.meta.providers[$("#m-provider").value] || "https://your-endpoint/v1 (required)"; };
+$("#model-form").onsubmit = async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target).entries()), btn = $("#m-save");
+  btn.disabled = true; say($("#m-status"), "Testing the connection with a tiny request…");
+  try {
+    const m = await api("/api/models/add", body);
+    e.target.reset(); $("#m-provider").onchange();
+    say($("#m-status"), `Saved ${m.name}. Key stored encrypted (••••${m.key_hint}).`);
+    loadModels();
+  } catch (err) { say($("#m-status"), err.message, true); }
+  finally { btn.disabled = false; e.target.api_key.value = ""; }
+};
 
-function transcriptOf(messages, title = "Transcript", open = true) {
-  const transcript = el("details", { open }, el("summary", { textContent: title }));
-  for (const m of messages) {
-    if (m.role === "assistant") {
-      (m.tool_calls || []).forEach(tc => transcript.append(el("div", { className: "call", textContent: `${tc.function.name}(${tc.function.arguments})` })));
-      if (m.content) transcript.append(el("p", { textContent: m.content }));
-    } else if (m.role === "tool") transcript.append(el("pre", { textContent: String(m.content).slice(0, 1500) }));
-    else if (m.role === "user") transcript.append(el("div", { className: "user", textContent: String(m.content).slice(0, 1500) }));
-  }
-  return transcript;
+// ---------- builder ----------
+function renderBuilderModels() {
+  const box = $("#b-models"), was = new Set([...box.querySelectorAll("input:checked")].map(i => i.value));
+  box.replaceChildren(...(S.models.length ? S.models.map((m, i) => el("label", { className: "check" },
+    el("input", { type: "checkbox", value: m.id, checked: was.size ? was.has(m.id) : i === 0 }), m.name))
+    : [el("p", { className: "muted", textContent: "No models yet. Add one under Models & API Keys." })]));
+}
+const LIMIT_NAMES = { max_steps: "Max LLM calls", max_wall_s: "Max time (s, 0 = none)", max_total_tokens: "Token budget (0 = none)", max_tool_calls: "Max tool calls (0 = none)", max_context_tokens: "Context cap (tokens)" };
+function initBuilder() {
+  const sel = $("#b-task"), ta = $("#b-instruction");
+  sel.replaceChildren(...S.tasks.map(t => el("option", { value: t.id, textContent: t.id })));
+  sel.value = "demo_event_management";
+  const sync = () => {
+    const t = S.tasks.find(t => t.id === sel.value);
+    ta.value = t.instruction;
+    $("#b-env").replaceChildren(el("div", {}, el("b", { textContent: "Tools: " }), t.tools.join(", ")),
+      el("div", {}, el("b", { textContent: "Injected faults: " }), t.faults.join("; ") || "none"),
+      el("div", {}, el("b", { textContent: "Checked constraints: " }), Object.keys(t.constraints).join(", ") || "none"));
+    $("#b-custom").hidden = true;
+  };
+  sel.onchange = sync; sync();
+  ta.oninput = () => $("#b-custom").hidden = ta.value.trim() === S.tasks.find(t => t.id === sel.value).instruction;
+  $("#b-features").replaceChildren(...Object.entries(S.meta.features).map(([k, d]) =>
+    el("label", { className: "check" }, el("input", { type: "checkbox", value: k, checked: true }), el("span", {}, el("b", { textContent: k }), " · ", el("span", { className: "muted", textContent: d })))));
+  $("#b-limits").replaceChildren(...Object.entries(S.meta.limits).map(([k, v]) =>
+    el("label", {}, LIMIT_NAMES[k], el("input", { type: "number", min: 0, name: k, value: v }))));
+  $("#b-start").onclick = () => startRun({
+    task: sel.value, instruction: ta.value, label: $("#b-label").value,
+    models: [...$("#b-models").querySelectorAll("input:checked")].map(i => i.value),
+    modes: ["baseline", "harness"].filter(m => $("#b-" + m).checked),
+    trials: Number($("#b-trials").value) || 1,
+    features: [...$("#b-features").querySelectorAll("input:checked")].map(i => i.value),
+    limits: Object.fromEntries([...$("#b-limits").querySelectorAll("input")].map(i => [i.name, i.value])),
+  }, $("#b-status"), $("#b-start"));
+}
+async function startRun(spec, status, btn) {
+  btn.disabled = true; say(status, "Starting…");
+  try { const { id } = await api("/api/runs/start", spec); status.textContent = ""; openRun({ id }); }
+  catch (e) { say(status, e.message, true); }
+  finally { btn.disabled = false; }
 }
 
-function runCard(mode, t) {
-  if (!t) return el("div", { className: "run muted", textContent: `No ${mode} trace for this run.` });
-  const r = t.row;
-  return el("div", { className: "run" },
-    el("div", {}, el("b", { textContent: mode[0].toUpperCase() + mode.slice(1) }),
-      r.success ? badge("Passed", "ok") : badge("Failed", "bad"),
-      t.claimed_success && !r.success ? badge("False success", "warn") : null),
-    el("div", { className: "cards", style: "margin-top:10px" },
-      ...[["Claimed done", t.claimed_success ? "Yes" : "No"], ["Duplicates", r.duplicate_side_effects], ["LLM calls", r.steps]].map(stat)),
-    r.failure_reason ? el("p", { className: "muted", textContent: "Failure: " + r.failure_reason }) : null,
-    json("Final world state", t.final_state), json("Harness ledger", t.ledger), transcriptOf(t.messages));
+// ---------- run agent ----------
+function initRun() {
+  const sel = $("#r-task");
+  sel.replaceChildren(...S.tasks.map(t => el("option", { value: t.id, textContent: t.id })));
+  sel.value = "demo_event_management";
+  sel.onchange = () => $("#r-instruction").textContent = S.tasks.find(t => t.id === sel.value).instruction;
+  sel.onchange();
+  $("#r-start").onclick = () => startRun({ task: sel.value, models: [$("#r-model").value],
+    modes: $("#r-modes").value === "both" ? ["baseline", "harness"] : [$("#r-modes").value] }, $("#r-status"), $("#r-start"));
 }
-
 $("#ask-form").onsubmit = async e => {
   e.preventDefault();
   const btn = $("#ask"), status = $("#ask-status"), out = $("#ask-result");
-  btn.disabled = true; status.className = "muted"; out.replaceChildren();
-  status.textContent = "The harness is planning, searching and checking the answer. This can take a minute…";
+  btn.disabled = true; out.replaceChildren();
+  say(status, "The harness is planning, searching and checking the answer. This can take a minute…");
   try {
-    const r = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: $("#query").value }) });
+    const r = await api("/api/ask", { query: $("#query").value, model: $("#ask-model").value });
     status.textContent = "";
-    out.replaceChildren(el("div", { className: "run" },
-      el("div", {}, el("b", { textContent: "Answer" }),
-        r.claimed_success ? badge("Verified by harness", "ok") : badge(r.reason || "Not finished", "bad")),
+    out.replaceChildren(el("div", {}, el("b", { textContent: "Answer" }),
+        r.claimed_success ? badge("verified by harness", "ok") : badge(r.reason || "not finished", "bad")),
       el("p", { textContent: r.answer || "(no answer)", style: "white-space:pre-wrap" }),
-      el("div", { className: "cards" }, ...[["LLM calls", r.steps], ["Tokens", r.tokens.toLocaleString()]].map(stat)),
-      json("Harness ledger", r.ledger), transcriptOf(r.messages, "How the harness got there", false)));
-  } catch (err) { status.className = "error"; status.textContent = err.message; }
+      el("div", { className: "cards" }, card("LLM calls", r.steps), card("Tokens", num(r.tokens))),
+      json("Harness ledger", r.ledger), transcriptOf(r.messages, "How the harness got there", false));
+  } catch (err) { say(status, err.message, true); }
   finally { btn.disabled = false; }
 };
-const showPair = (node, p) => node.replaceChildren(runCard("baseline", p.baseline), runCard("harness", p.harness));
 
+// ---------- monitor ----------
+const HX = {  // harness decision -> [plain-English text, colour]
+  plan: a => [`Task decomposed into ${a.subgoals} subgoals and ${a.constraints} constraints, pinned to the ledger`, "acc"],
+  checkpoint: a => [`Checkpoint saved: ${a.tool} → ${a.status}`, a.status === "ok" ? "ok" : a.status === "failed" ? "bad" : "warn"],
+  uncertain_outcome: a => [`Outcome of ${a.tool} is uncertain (timeout or pending). Writes blocked until state is read back`, "warn"],
+  verify_block: a => [`Blocked ${a.tool}: the earlier action must be verified first`, "rec"],
+  journal_skip: a => [`Duplicate action prevented: ${a.tool} already succeeded, not sent again`, "rec"],
+  guard_block: a => [`Constraint guard blocked ${a.tool}: ${a.reason}`, "rec"],
+  guard_skip_grounded: a => [`Validated ${a.tool}: arguments come straight from the user's instruction`, "ok"],
+  injection_quarantined: a => [`Quarantined instructions hidden in ${a.tool} output`, "rec"],
+  goal_change: a => [`Requirement change detected, plan updated: ${a.notice}`, "warn"],
+  completion_rejected: a => [`DONE claim rejected: ${a.reason}`, "warn"],
+  completion_accepted: () => ["Completion verified against tool evidence", "ok"],
+  retry_advised: a => [`${a.tool} failed; agent told to check state, then retry`, "warn"],
+  loop_warn: a => [`Repeated identical call to ${a.tool}: warned`, "warn"],
+  loop_abort: a => [`Loop detected on ${a.tool}: run stopped`, "bad"],
+};
+function describe(e) {  // -> [title, sub, colour, detail]
+  const who = e.mode ? `${e.mode} · ${modelName(e.model)} · seed ${e.seed}` : "";
+  switch (e.kind) {
+    case "task_received": return ["Task received", `${e.total} run(s)${e.scored ? "" : " · unscored custom instruction"}`, "acc", e.instruction];
+    case "run_start": return [`Run ${e.n} started`, who, "acc"];
+    case "llm_call": return [`LLM called (${e.purpose}, call ${e.step})`, who, ""];
+    case "llm_response": return [e.tool_calls.length ? `LLM requested ${e.tool_calls.join(", ")}` : `LLM replied: ${e.content.slice(0, 140)}`, `${who} · ${num(e.tokens)} tokens so far`, "", e.content || e.tool_calls.join("\n")];
+    case "tool": return [`${e.side_effect ? "Action" : "Read"} ${e.tool}${e.error ? " failed" : e.status ? " → " + e.status : ""}`, `${who} · args ${e.args}`, e.error ? "bad" : e.side_effect ? "ok" : "", e.result];
+    case "harness": { const [t, c] = (HX[e.name] || (() => [e.name, ""]))(e); return ["Harness: " + t, who, c]; }
+    case "run_end": return [`Run finished: ${e.success == null ? "unscored" : e.success ? "task completed (scorer)" : "task failed (scorer)"}${e.claimed && e.success === 0 ? " · agent falsely claimed DONE" : ""}`,
+      `${who} · ${e.steps} LLM calls · ${e.wall}s · duplicates ${e.duplicates}${e.reason ? " · " + e.reason : ""}`, e.success == null ? "" : e.success ? "ok" : "bad", JSON.stringify({ final_state: e.final_state, ledger: e.ledger }, null, 1)];
+    case "error": return ["Error", (who ? who + " · " : "") + e.message, "bad"];
+    case "finished": return [`All runs finished (${e.status})`, "", e.status === "done" ? "ok" : "warn"];
+    default: return [e.kind, "", ""];
+  }
+}
+function evRow(e) {
+  const [title, sub, c, detail] = describe(e);
+  const row = el("div", { className: "ev" + (detail ? " has" : "") }, el("div", { className: "t", textContent: e.t.toFixed(1) + "s" }), el("div", { className: "dot " + c }),
+    el("div", { className: "body" }, el("div", { textContent: title }), sub ? el("div", { className: "sub", textContent: sub }) : null, detail ? el("pre", { textContent: detail }) : null));
+  if (detail) row.onclick = () => row.classList.toggle("open");
+  return row;
+}
+
+let es = null, M = null;
+async function loadMonitorList() {
+  S.history = await api("/api/history");
+  const sel = $("#mon-select"), cur = M?.id || sel.value;
+  sel.replaceChildren(...S.history.map(h => el("option", { value: h.id, textContent: `${h.spec.label || h.spec.task} · ${when(h.created)} · ${h.status}` })));
+  if (cur) sel.value = cur;
+  if (!M && sel.value) watch(sel.value);
+}
+$("#mon-select").onchange = e => watch(e.target.value);
+const keep = e => !$("#mon-filter").value || !e.mode || `${e.model}|${e.mode}|${e.seed}` === $("#mon-filter").value;
+$("#mon-filter").onchange = () => $("#timeline").replaceChildren(...M.events.filter(keep).map(evRow));
+
+function openRun({ id }) { go("monitor"); watch(id); }
+async function watch(id) {
+  es?.close();
+  const d = await api("/api/run?id=" + encodeURIComponent(id));
+  M = { id, spec: d.spec, status: d.status, events: [], done: 0 };
+  if (![...$("#mon-select").options].some(o => o.value === id)) $("#mon-select").prepend(el("option", { value: id, textContent: `${d.spec.label || d.spec.task} · ${when(d.created)}` }));
+  $("#mon-select").value = id;
+  $("#mon-sub").textContent = `${d.spec.label ? d.spec.label + " · " : ""}${d.spec.instruction}`;
+  ["#timeline", "#activity", "#responses", "#mon-results"].forEach(s => $(s).replaceChildren());
+  $("#mon-filter").replaceChildren(el("option", { value: "", textContent: "all runs" }));
+  renderOverview();
+  es = new EventSource(`/api/events?id=${encodeURIComponent(id)}`);
+  es.onmessage = m => M.id === id && onEvent(JSON.parse(m.data));
+  es.addEventListener("end", () => es.close());
+  es.onerror = () => es.close();
+}
+function onEvent(e) {
+  if (e.i < M.events.length) return;
+  M.events.push(e);
+  if (e.kind === "run_start") {
+    M.cur = e; M.tokens = M.calls = 0;
+    $("#mon-filter").append(el("option", { value: `${e.model}|${e.mode}|${e.seed}`, textContent: `#${e.n} ${e.mode} · ${e.model_name} · seed ${e.seed}` }));
+  }
+  if (e.kind === "llm_response") { M.tokens = e.tokens; M.calls = e.calls; }
+  if (e.kind === "run_end") {
+    M.done++;
+    $("#mon-results").append(card(`${e.mode} · ${modelName(e.model)} · seed ${e.seed}`, e.success == null ? "Unscored" : e.success ? "Completed" : "Failed",
+      `${e.claimed ? "claimed DONE" : "no DONE claim"} · ${e.duplicates} duplicates · ${e.steps} LLM calls`, e.success == null ? "muted" : e.success ? "up" : "down"));
+  }
+  if (e.kind === "finished") M.status = e.status;
+  const box = $("#timeline"), stick = box.scrollTop + box.clientHeight >= box.scrollHeight - 30;
+  if (keep(e)) box.append(evRow(e));
+  if (stick) box.scrollTop = box.scrollHeight;
+  if (e.kind === "harness") prepend($("#activity"), evRow(e));
+  if (e.kind === "llm_response" || e.kind === "tool") prepend($("#responses"), evRow(e));
+  renderOverview();
+}
+const prepend = (box, row) => { box.prepend(row); while (box.children.length > 300) box.lastChild.remove(); };
+function renderOverview() {
+  const s = M.spec, total = s.trials * s.models.length * s.modes.length, last = M.events.at(-1);
+  const running = !["done", "cancelled", "error"].includes(M.status);
+  $("#mon-cancel").hidden = !running;
+  $("#mon-cards").replaceChildren(
+    card("Model", M.cur ? M.cur.model_name : s.models.map(modelName).join(", ")),
+    card("Task", s.task, s.scored ? "scored against ground truth" : "custom · unscored"),
+    card("Status", running ? "Running" : M.status, M.cur && running ? `${M.cur.mode} · seed ${M.cur.seed}` : ""),
+    card("Step", `${M.done} / ${total} runs`, M.calls ? `LLM call ${M.calls} in current run` : ""),
+    card("Duration", (last ? last.t : 0).toFixed(1) + " s"), card("Tokens (current run)", num(M.tokens || 0)));
+}
+$("#mon-cancel").onclick = () => api("/api/runs/cancel", { id: M.id }).catch(e => alert(e.message));
+
+// ---------- benchmarks ----------
+async function loadBench() {
+  S.history = await api("/api/history");
+  const sel = $("#bench-select"), done = S.history.filter(h => h.runs), cur = sel.value;
+  sel.replaceChildren(...done.map(h => el("option", { value: h.id, textContent: `${h.spec.label || h.spec.task} · ${h.runs} runs · ${when(h.created)}` })));
+  if (cur && done.some(h => h.id === cur)) sel.value = cur;
+  sel.onchange = () => showBench(done.find(h => h.id === sel.value));
+  if (done.length) showBench(done.find(h => h.id === sel.value));
+  else $("#bench-head").replaceChildren(el("p", { className: "muted", textContent: "No runs yet. Start one from the Task Builder." }));
+  const { summary, paired } = await api("/api/summary");
+  table($("#summary"), summary, {
+    split: ["Split"], mode: ["Mode"], runs: ["Runs"], successes: ["Successes"], completion_rate: ["Completion", pct],
+    false_successes: ["False DONE"], duplicate_side_effects: ["Duplicates"], constraint_violations: ["Violations"],
+    mean_steps: ["LLM calls"], tokens_per_success: ["Tokens / success", num], mean_wall_s: ["Time", v => v + " s"],
+    pass_at_k: ["pass@k", pct], pass_hat_k: ["pass^k", pct] });
+  table($("#paired"), paired, { split: ["Split"], pairs: ["Pairs"], harness_only: ["Harness only"], baseline_only: ["Baseline only"], both: ["Both"], neither: ["Neither"] });
+}
+function showBench(h) {
+  $("#bench-export").href = "/api/export?id=" + encodeURIComponent(h.id);
+  const m = h.metrics, by = {};
+  m.forEach(r => (by[r.model] ??= {})[r.mode] = r);
+  $("#bench-head").replaceChildren(...Object.values(by).map(x => {
+    const name = (x.harness || x.baseline).model_name;
+    if (!x.baseline || !x.harness || x.harness.completion_rate == null) return card(name, "–", "needs both conditions on a scored task");
+    const b = x.baseline.completion_rate, a = x.harness.completion_rate, d = Math.round((a - b) * 100);
+    const rel = b ? ` (${d >= 0 ? "+" : ""}${Math.round((a - b) / b * 100)}% relative)` : "";
+    return card(`${name}: harness vs baseline`, `${d >= 0 ? "+" : ""}${d} pts`, `${pct(a)} vs ${pct(b)} completion${rel}`, d >= 0 ? "up" : "down");
+  }));
+  bars($("#bench-bars"), m.map(r => ({ label: `${r.model_name} · ${r.mode}`, mode: r.mode, v: r.completion_rate })));
+  table($("#bench-table"), m, {
+    model_name: ["Model"], mode: ["Condition"], runs: ["Runs"], completion_rate: ["Completion", pct], false_success: ["False DONE"],
+    duplicate_rate: ["Duplicate-action rate", pct], failure_rate: ["Execution failure rate", pct], recovery_rate: ["Recovery success", pct],
+    avg_time_s: ["Avg time", v => v + " s"], avg_tokens: ["Avg tokens", num], avg_llm_calls: ["Avg LLM calls"],
+    tokens_per_success: ["Tokens / success", num], cost_per_success: ["$ / success", v => v == null ? "–" : "$" + v] });
+}
+
+// ---------- history ----------
+const histCols = () => ({
+  created: ["Started", when], label: ["Run", (_, h) => h.spec.label || h.spec.task],
+  models: ["Models", (_, h) => h.spec.models.map(modelName).join(", ")], modes: ["Conditions", (_, h) => h.spec.modes.join(" + ")],
+  trials: ["Trials", (_, h) => h.spec.trials], runs: ["Runs done"],
+  status: ["Status", v => badge(v, v === "done" ? "ok" : v === "running" || v === "queued" ? "rec" : "warn")],
+  metrics: ["Completion (harness / baseline)", v => {
+    const f = mode => v.filter(r => r.mode === mode).map(r => pct(r.completion_rate)).join(", ") || "–";
+    return `${f("harness")} / ${f("baseline")}`; }],
+});
+async function loadHistory() {
+  S.history = await api("/api/history");
+  table($("#hist-table"), S.history, histCols(), openRun);
+}
+function transcriptOf(messages, title = "Transcript", open = true) {
+  const t = el("details", { open }, el("summary", { textContent: title }));
+  for (const m of messages) {
+    if (m.role === "assistant") {
+      (m.tool_calls || []).forEach(tc => t.append(el("div", { className: "call", textContent: `${tc.function.name}(${tc.function.arguments})` })));
+      if (m.content) t.append(el("p", { textContent: m.content }));
+    } else if (m.role === "tool") t.append(el("pre", { textContent: String(m.content).slice(0, 1500) }));
+    else if (m.role === "user") t.append(el("div", { className: "muted", style: "white-space:pre-wrap", textContent: String(m.content).slice(0, 1500) }));
+  }
+  return t;
+}
+function runCard(mode, t) {
+  if (!t) return el("div", { className: "panel muted", textContent: `No ${mode} trace for this run.` });
+  const r = t.row;
+  return el("div", { className: "panel", style: "min-width:0" },
+    el("div", {}, el("b", { textContent: mode[0].toUpperCase() + mode.slice(1) }), r.success ? badge("passed", "ok") : badge("failed", "bad"),
+      t.claimed_success && !r.success ? badge("false success", "warn") : null),
+    el("div", { className: "cards", style: "margin-top:10px" }, card("Claimed done", t.claimed_success ? "Yes" : "No"), card("Duplicates", r.duplicate_side_effects), card("LLM calls", r.steps)),
+    r.failure_reason ? el("p", { className: "muted", textContent: "Failure: " + r.failure_reason }) : null,
+    json("Final world state", t.final_state), json("Harness ledger", t.ledger), transcriptOf(t.messages, "Transcript", false));
+}
 async function loadTraces() {
   const runs = await api("/api/runs"), sel = $("#run-select");
   if (!runs.length) { sel.replaceWith(el("span", { className: "muted", textContent: "No traces yet." })); return; }
   sel.replaceChildren(...runs.map(([split, task, seed]) => el("option", { value: JSON.stringify([split, task, seed]), textContent: `${split} / ${task} / seed ${seed.slice(1)}` })));
   sel.onchange = async () => {
-    const [split, task, seed] = JSON.parse(sel.value);
-    showPair($("#trace-pair"), await api(`/api/trace?${new URLSearchParams({ split, task, seed })}`));
+    const [split, task, seed] = JSON.parse(sel.value), p = await api(`/api/trace?${new URLSearchParams({ split, task, seed })}`);
+    $("#trace-pair").replaceChildren(runCard("baseline", p.baseline), runCard("harness", p.harness));
   };
   sel.onchange();
 }
 
-async function loadLive() {
-  const tasks = await api("/api/tasks"), sel = $("#task-select");
-  sel.replaceChildren(...tasks.map(t => el("option", { value: t.id, textContent: t.id })));
-  sel.onchange = () => $("#instruction").textContent = tasks.find(t => t.id === sel.value).instruction;
-  sel.onchange();
-  $("#go").onclick = async () => {
-    const btn = $("#go"), status = $("#live-status");
-    btn.disabled = true; status.className = "muted"; status.textContent = "Running baseline, then harness. This calls the LLM and can take a minute…";
-    $("#live-pair").replaceChildren();
-    try {
-      showPair($("#live-pair"), await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ task: sel.value, seed: Number($("#seed").value) || 0 }) }));
-      status.textContent = "";
-    } catch (e) { status.className = "error"; status.textContent = e.message; }
-    finally { btn.disabled = false; }
-  };
+// ---------- settings ----------
+function initSettings() {
+  $("#set-limits").replaceChildren(...Object.entries(S.meta.limits).flatMap(([k, v]) => [el("div", { textContent: LIMIT_NAMES[k].replace(/ \(.*/, "") }), el("div", { textContent: v ? num(v) : "none" })]));
+  $("#set-features").replaceChildren(...Object.entries(S.meta.features).flatMap(([k, d]) => [el("div", { textContent: k }), el("div", { textContent: d })]));
+  $("#m-provider").replaceChildren(...Object.keys(S.meta.providers).map(p => el("option", { value: p, textContent: p })));
+  $("#m-provider").onchange();
 }
 
-for (const [fn, node] of [[loadResults, "#results"], [loadTraces, "#traces"], [loadLive, "#live"]])
-  fn().catch(e => $(node).prepend(el("p", { className: "error", textContent: e.message })));
+(async () => {
+  try {
+    [S.meta, S.tasks, S.models] = await Promise.all([api("/api/meta"), api("/api/tasks"), api("/api/models")]);
+    initSettings(); initBuilder(); initRun();
+    await loadModels(); await loadDashboard();
+    loadTraces().catch(() => {});
+  } catch (e) { document.querySelector("main").prepend(el("p", { className: "error", textContent: e.message })); }
+})();
 </script>
 </body>
 </html>

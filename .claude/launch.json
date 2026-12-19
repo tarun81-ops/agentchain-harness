@@ -4,7 +4,7 @@
     {
       "name": "web",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["-m", "web.server", "8000"],
+      "runtimeArgs": ["-m", "web.server"],
       "port": 8000
     }
   ]
