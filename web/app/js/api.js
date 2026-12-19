@@ -6,10 +6,15 @@ const configured = (window.HARNESS_CONFIG && window.HARNESS_CONFIG.apiBase) || "
 export const apiBase = String(fromQuery || stored || configured || "").replace(/\/+$/, "");
 
 // Access token for a publicly hosted backend: read once from ?token=, kept in this browser, removed from the address bar.
-if (params.has("token")) {
-  localStorage.setItem("harness.token", params.get("token"));
+// Accept it before or after the # (`/#/?token=`), and keep '+' as '+': generated tokens are base64 and
+// URLSearchParams would turn '+' into a space.
+const rawToken = s => { const m = /[?&]token=([^&#]*)/.exec(s); return m ? decodeURIComponent(m[1]).trim() : null; };
+const urlToken = rawToken(location.search) ?? rawToken(location.hash);
+if (urlToken !== null) {
+  localStorage.setItem("harness.token", urlToken);
   params.delete("token");
-  history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + location.hash);
+  const hash = location.hash.replace(/([?&])token=[^&]*&?/, "$1").replace(/[?&]$/, "");
+  history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : "") + hash);
 }
 const token = localStorage.getItem("harness.token") || "";
 
