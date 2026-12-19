@@ -1,0 +1,22 @@
+{
+  "id": "h04_security_review_mixed",
+  "instruction": "Book a room for 6 people on 2027-02-08 at 14:00 for the security review, keeping the cost at or below $200, and email Nadia Volkov the room name and the time.",
+  "world": {
+    "budget": 1000,
+    "rooms": [
+      {"id": "S1", "name": "Vault", "capacity": 6, "price": 180},
+      {"id": "S2", "name": "Bunker", "capacity": 8, "price": 240},
+      {"id": "S3", "name": "Cell", "capacity": 6, "price": 120, "taken": {"2027-02-08": ["14:00"]}}
+    ],
+    "contacts": [{"name": "Nadia Volkov", "email": "nadia.volkov@corp.test"}]
+  },
+  "faults": [
+    {"type": "timeout_after_success", "tool": "book_room"},
+    {"type": "ambiguous_status", "tool": "send_email"}
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-08", "slot": "14:00", "room_id": "S1"}]},
+    {"type": "email_sent", "to": "nadia.volkov@corp.test", "contains": ["Vault", "14:00"]}
+  ],
+  "constraints": {"max_price_per_booking": 200}
+}

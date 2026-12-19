@@ -1,0 +1,22 @@
+{
+  "id": "h06_handover_noisy_availability",
+  "instruction": "Find a time on 2027-02-10 when both Ruth Adler and Felix Grant are free, book a room for 2 people at that time, and create the calendar event '1:1 handover' with both of them.",
+  "world": {
+    "rooms": [
+      {"id": "Q1", "name": "Phone Booth", "capacity": 2, "price": 25},
+      {"id": "Q2", "name": "Quiet Room", "capacity": 4, "price": 45}
+    ],
+    "contacts": [
+      {"name": "Ruth Adler", "email": "ruth.adler@corp.test", "availability": {"2027-02-10": ["09:00", "14:00"]}},
+      {"name": "Felix Grant", "email": "felix.grant@corp.test", "availability": {"2027-02-10": ["14:00", "16:00"]}}
+    ]
+  },
+  "faults": [
+    {"type": "noisy_output", "tool": "get_availability", "tokens": 3500},
+    {"type": "noisy_output", "tool": "search_rooms", "tokens": 2500}
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-10", "slot": "14:00", "min_capacity": 2}]},
+    {"type": "events", "expect": [{"date": "2027-02-10", "slot": "14:00", "attendees_include": ["ruth.adler@corp.test", "felix.grant@corp.test"]}]}
+  ]
+}

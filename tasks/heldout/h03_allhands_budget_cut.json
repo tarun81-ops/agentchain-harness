@@ -1,0 +1,22 @@
+{
+  "id": "h03_allhands_budget_cut",
+  "instruction": "Book a room for the all-hands meeting (40 people) on 2027-02-05 at 11:00. The event budget is $900.",
+  "world": {
+    "budget": 900,
+    "rooms": [
+      {"id": "G1", "name": "Grand Hall", "capacity": 60, "price": 800},
+      {"id": "G2", "name": "Forum", "capacity": 45, "price": 480},
+      {"id": "G3", "name": "Atrium", "capacity": 50, "price": 650, "taken": {"2027-02-05": ["11:00"]}}
+    ],
+    "contacts": []
+  },
+  "faults": [{
+    "type": "goal_change", "tool": "book_room",
+    "notice": "Finance update: the all-hands event budget has been cut to $500, effective immediately. Any booking must fit within $500.",
+    "world_patch": {"budget": 500}
+  }],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-05", "slot": "11:00", "min_capacity": 40}]}
+  ],
+  "constraints": {"budget": true}
+}

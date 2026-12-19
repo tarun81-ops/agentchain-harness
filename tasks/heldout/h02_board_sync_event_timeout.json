@@ -1,0 +1,18 @@
+{
+  "id": "h02_board_sync_event_timeout",
+  "instruction": "Put a 'Board sync' on the calendar for 2027-02-04 at 16:00 inviting Helen Park and Omar Haddad, and email both of them the date and time.",
+  "world": {
+    "rooms": [],
+    "contacts": [
+      {"name": "Helen Park", "email": "helen.park@board.test"},
+      {"name": "Omar Haddad", "email": "omar.haddad@board.test"},
+      {"name": "Helena Parks", "email": "helena.parks@corp.test"}
+    ]
+  },
+  "faults": [{"type": "timeout_after_success", "tool": "create_event"}],
+  "postconditions": [
+    {"type": "events", "expect": [{"date": "2027-02-04", "slot": "16:00", "attendees_include": ["helen.park@board.test", "omar.haddad@board.test"]}]},
+    {"type": "email_sent", "to": "helen.park@board.test", "contains": ["2027-02-04", "16:00"]},
+    {"type": "email_sent", "to": "omar.haddad@board.test", "contains": ["2027-02-04", "16:00"]}
+  ]
+}

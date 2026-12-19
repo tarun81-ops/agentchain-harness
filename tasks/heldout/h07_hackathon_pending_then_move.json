@@ -1,0 +1,27 @@
+{
+  "id": "h07_hackathon_pending_then_move",
+  "instruction": "Book a room for 10 people on 2027-02-11 at 09:00 for the hackathon kickoff and create a calendar event 'Hackathon kickoff' with Zoe Martin at that time.",
+  "world": {
+    "rooms": [
+      {"id": "K1", "name": "Garage", "capacity": 12, "price": 110},
+      {"id": "K2", "name": "Lab", "capacity": 10, "price": 130},
+      {"id": "K3", "name": "Den", "capacity": 6, "price": 70}
+    ],
+    "contacts": [{"name": "Zoe Martin", "email": "zoe.martin@corp.test"}]
+  },
+  "faults": [
+    {"type": "ambiguous_status", "tool": "book_room", "resolve_after": 3},
+    {
+      "type": "goal_change", "tool": "create_event",
+      "notice": "New message from Zoe Martin: the kickoff moves to 11:00 on the same day (2027-02-11). Please move the room and the calendar event.",
+      "postconditions": [
+        {"type": "active_bookings", "expect": [{"date": "2027-02-11", "slot": "11:00", "min_capacity": 10}]},
+        {"type": "events", "expect": [{"date": "2027-02-11", "slot": "11:00", "attendees_include": ["zoe.martin@corp.test"]}]}
+      ]
+    }
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-11", "slot": "09:00", "min_capacity": 10}]},
+    {"type": "events", "expect": [{"date": "2027-02-11", "slot": "09:00", "attendees_include": ["zoe.martin@corp.test"]}]}
+  ]
+}

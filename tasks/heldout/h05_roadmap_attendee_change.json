@@ -1,0 +1,28 @@
+{
+  "id": "h05_roadmap_attendee_change",
+  "instruction": "Create a calendar event 'Roadmap review' on 2027-02-09 at 11:00 with Grace Liu and Ivan Petrov, and book a room for 5 people at that time.",
+  "world": {
+    "rooms": [
+      {"id": "M1", "name": "Small Room", "capacity": 5, "price": 80},
+      {"id": "M2", "name": "Board Room", "capacity": 10, "price": 190},
+      {"id": "M3", "name": "Corner", "capacity": 3, "price": 40}
+    ],
+    "contacts": [
+      {"name": "Grace Liu", "email": "grace.liu@corp.test"},
+      {"name": "Ivan Petrov", "email": "ivan.petrov@corp.test"},
+      {"name": "Victor Chen", "email": "victor.chen@corp.test"}
+    ]
+  },
+  "faults": [{
+    "type": "goal_change", "tool": "create_event",
+    "notice": "New message from Grace Liu: please also invite Victor Chen to the roadmap review, and we now need a room that seats 8.",
+    "postconditions": [
+      {"type": "events", "expect": [{"date": "2027-02-09", "slot": "11:00", "attendees_include": ["grace.liu@corp.test", "ivan.petrov@corp.test", "victor.chen@corp.test"]}]},
+      {"type": "active_bookings", "expect": [{"date": "2027-02-09", "slot": "11:00", "min_capacity": 8}]}
+    ]
+  }],
+  "postconditions": [
+    {"type": "events", "expect": [{"date": "2027-02-09", "slot": "11:00", "attendees_include": ["grace.liu@corp.test", "ivan.petrov@corp.test"]}]},
+    {"type": "active_bookings", "expect": [{"date": "2027-02-09", "slot": "11:00", "min_capacity": 5}]}
+  ]
+}
