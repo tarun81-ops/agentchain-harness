@@ -14,6 +14,8 @@ import config  # noqa: E402
 from agents.llm import LLM  # noqa: E402
 from eval.report import paired, summarize  # noqa: E402
 from eval.run import load_tasks, run_one  # noqa: E402
+from harness import runner  # noqa: E402
+from sim.env import Env  # noqa: E402
 
 TRACES = ROOT / "results" / "traces"
 LIVE = ROOT / "results" / "live"
@@ -61,6 +63,36 @@ def live(body: dict) -> dict:
     return read_pair(LIVE, task["id"], f"s{seed}")
 
 
+class WebEnv(Env):
+    """Only the live web tools: a free-form question has no rooms, calendar or inbox."""
+    @property
+    def tools(self) -> dict:
+        return {n: t for n, t in super().tools.items() if t["group"] == "web"}
+
+
+SEARCH_PROMPT = ("Answer the question below using the web tools (web_answer, web_scrape). Name the sources "
+                 "you relied on. When you are finished, reply 'DONE: ' followed by the full answer.\n\nQuestion: {q}")
+
+
+def ask(body: dict) -> dict:
+    q = str(body.get("query", "")).strip()
+    if not q or len(q) > 500:
+        raise ValueError("query must be 1-500 characters")
+    cfg = config.load()
+    if not cfg.api_key:
+        raise ValueError("LLM_API_KEY is not set in .env")
+    task = {"id": "search", "tools": ["web"], "world": {}, "faults": [], "postconditions": [],
+            "instruction": SEARCH_PROMPT.format(q=q)}
+    llm = LLM(cfg)
+    out = runner.run(task, WebEnv(task, 0), llm, cfg)
+    final = next((m["content"] for m in reversed(out["messages"])
+                  if m["role"] == "assistant" and m.get("content")), "")
+    answer = final.split(":", 1)[1].strip() if final.strip().upper().startswith(("DONE", "FAILED")) else final
+    return {"answer": answer, "claimed_success": out["claimed_success"], "reason": out["reason"],
+            "steps": llm.calls, "tokens": llm.input_tokens + llm.output_tokens,
+            "messages": out["messages"], "ledger": out["ledger"]}
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, code: int, body: bytes, ctype="application/json"):
         self.send_response(code)
@@ -92,14 +124,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, b'{"error": "not found"}')
 
     def do_POST(self):
-        if urlparse(self.path).path != "/api/run":
+        fn = {"/api/run": live, "/api/ask": ask}.get(urlparse(self.path).path)
+        if not fn:
             return self.send(404, b'{"error": "not found"}')
         n = int(self.headers.get("Content-Length") or 0)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
         except json.JSONDecodeError:
             return self.send(400, b'{"error": "bad json"}')
-        self.handle_api(live, body)
+        self.handle_api(fn, body)
 
 
 def main(port: int = 8000):

@@ -50,12 +50,23 @@
   <div class="muted">Same model, temperature, tools, tasks, step budget and context cap. Only the simulator's scorer, checking the final world state, decides success.</div>
 
   <nav role="tablist">
-    <button role="tab" aria-selected="true" data-tab="results">Results</button>
+    <button role="tab" aria-selected="true" data-tab="search">Search</button>
+    <button role="tab" aria-selected="false" data-tab="results">Results</button>
     <button role="tab" aria-selected="false" data-tab="traces">Traces</button>
     <button role="tab" aria-selected="false" data-tab="live">Run live</button>
   </nav>
 
-  <section id="results">
+  <section id="search">
+    <form id="ask-form" class="row">
+      <label style="flex:1">Ask anything. The LLM searches the web through the harness.
+        <input id="query" maxlength="500" required placeholder="e.g. How many players does each team field in a rugby union match?"></label>
+      <button id="ask" class="btn">Search</button>
+    </form>
+    <p id="ask-status" class="muted" role="status"></p>
+    <div id="ask-result"></div>
+  </section>
+
+  <section id="results" hidden>
     <div id="headline"></div>
     <h2>Completion rate</h2><div id="bars" class="bars"></div>
     <h2>Summary</h2><div class="scroll"><table id="summary"></table></div>
@@ -135,28 +146,53 @@ async function loadResults() {
     baseline_only: ["Baseline only"], both: ["Both"], neither: ["Neither"] });
 }
 
-function runCard(mode, t) {
-  if (!t) return el("div", { className: "run muted", textContent: `No ${mode} trace for this run.` });
-  const r = t.row, badge = (txt, cls) => el("span", { className: "badge " + cls, textContent: txt });
-  const transcript = el("details", { open: true }, el("summary", { textContent: "Transcript" }));
-  for (const m of t.messages) {
+const badge = (txt, cls) => el("span", { className: "badge " + cls, textContent: txt });
+const json = (title, v) => v ? el("details", {}, el("summary", { textContent: title }), el("pre", { textContent: JSON.stringify(v, null, 1) })) : null;
+const stat = ([k, v]) => el("div", { className: "card" }, el("div", { className: "muted", textContent: k }), el("b", { textContent: v }));
+
+function transcriptOf(messages, title = "Transcript", open = true) {
+  const transcript = el("details", { open }, el("summary", { textContent: title }));
+  for (const m of messages) {
     if (m.role === "assistant") {
       (m.tool_calls || []).forEach(tc => transcript.append(el("div", { className: "call", textContent: `${tc.function.name}(${tc.function.arguments})` })));
       if (m.content) transcript.append(el("p", { textContent: m.content }));
     } else if (m.role === "tool") transcript.append(el("pre", { textContent: String(m.content).slice(0, 1500) }));
     else if (m.role === "user") transcript.append(el("div", { className: "user", textContent: String(m.content).slice(0, 1500) }));
   }
-  const json = (title, v) => v ? el("details", {}, el("summary", { textContent: title }), el("pre", { textContent: JSON.stringify(v, null, 1) })) : null;
+  return transcript;
+}
+
+function runCard(mode, t) {
+  if (!t) return el("div", { className: "run muted", textContent: `No ${mode} trace for this run.` });
+  const r = t.row;
   return el("div", { className: "run" },
     el("div", {}, el("b", { textContent: mode[0].toUpperCase() + mode.slice(1) }),
       r.success ? badge("Passed", "ok") : badge("Failed", "bad"),
       t.claimed_success && !r.success ? badge("False success", "warn") : null),
     el("div", { className: "cards", style: "margin-top:10px" },
-      ...[["Claimed done", t.claimed_success ? "Yes" : "No"], ["Duplicates", r.duplicate_side_effects], ["LLM calls", r.steps]]
-        .map(([k, v]) => el("div", { className: "card" }, el("div", { className: "muted", textContent: k }), el("b", { textContent: v })))),
+      ...[["Claimed done", t.claimed_success ? "Yes" : "No"], ["Duplicates", r.duplicate_side_effects], ["LLM calls", r.steps]].map(stat)),
     r.failure_reason ? el("p", { className: "muted", textContent: "Failure: " + r.failure_reason }) : null,
-    json("Final world state", t.final_state), json("Harness ledger", t.ledger), transcript);
+    json("Final world state", t.final_state), json("Harness ledger", t.ledger), transcriptOf(t.messages));
 }
+
+$("#ask-form").onsubmit = async e => {
+  e.preventDefault();
+  const btn = $("#ask"), status = $("#ask-status"), out = $("#ask-result");
+  btn.disabled = true; status.className = "muted"; out.replaceChildren();
+  status.textContent = "The harness is planning, searching and checking the answer. This can take a minute…";
+  try {
+    const r = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: $("#query").value }) });
+    status.textContent = "";
+    out.replaceChildren(el("div", { className: "run" },
+      el("div", {}, el("b", { textContent: "Answer" }),
+        r.claimed_success ? badge("Verified by harness", "ok") : badge(r.reason || "Not finished", "bad")),
+      el("p", { textContent: r.answer || "(no answer)", style: "white-space:pre-wrap" }),
+      el("div", { className: "cards" }, ...[["LLM calls", r.steps], ["Tokens", r.tokens.toLocaleString()]].map(stat)),
+      json("Harness ledger", r.ledger), transcriptOf(r.messages, "How the harness got there", false)));
+  } catch (err) { status.className = "error"; status.textContent = err.message; }
+  finally { btn.disabled = false; }
+};
 const showPair = (node, p) => node.replaceChildren(runCard("baseline", p.baseline), runCard("harness", p.harness));
 
 async function loadTraces() {
