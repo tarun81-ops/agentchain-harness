@@ -1,5 +1,9 @@
 """Harness web app API on NVIDIA Nemotron 3 Ultra: tasks, live events, benchmark results.   python -m web.server   ->  http://127.0.0.1:8000
-Binds to 127.0.0.1 only: it starts paid model calls. The API key stays in .env and is never sent to the browser."""
+Binds to 127.0.0.1 by default: it starts paid model calls. The API key stays in .env and is never sent to the browser.
+To host it publicly set HOST=0.0.0.0 and HARNESS_TOKEN (required for a non-local HOST); every /api/ request must then
+send `Authorization: Bearer <token>` (or `?token=` for the event stream). HARNESS_ALLOWED_ORIGINS (comma-separated)
+limits which sites may call the API from a browser; the default `*` allows any."""
+import hmac
 import itertools
 import json
 import os
@@ -26,6 +30,24 @@ MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
         ".js": "text/javascript; charset=utf-8", ".json": "application/json",
         ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 _harness = None
+
+
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
+
+
+def authorized(headers, query: dict) -> bool:
+    want = os.getenv("HARNESS_TOKEN", "")
+    if not want:
+        return True
+    got = headers.get("Authorization", "").removeprefix("Bearer ").strip() or query.get("token", "")
+    return hmac.compare_digest(got.encode(), want.encode())
+
+
+def allowed_origin(origin: str | None) -> str | None:
+    allowed = [o.strip().rstrip("/") for o in os.getenv("HARNESS_ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+    if "*" in allowed:
+        return "*"
+    return origin if origin and origin.rstrip("/") in allowed else None
 
 
 def harness() -> harness_app.TaskService:
@@ -92,9 +114,21 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.cors()
         self.end_headers()
         self.wfile.write(body)
+
+    def cors(self):
+        origin = allowed_origin(self.headers.get("Origin"))
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+        self.send_header("Vary", "Origin")
+
+    def denied(self, query: dict) -> bool:
+        if authorized(self.headers, query):
+            return False
+        self.send(401, b'{"error": "access token missing or wrong: add ?token=<access-token> to the page address"}')
+        return True
 
     def log_message(self, fmt, *args):  # keep the console readable; SSE requests would flood it
         if "/api/task/events" not in self.path:
@@ -118,7 +152,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.cors()
         self.end_headers()
         try:
             for ev in [] if first == "end" else itertools.chain([first], gen):
@@ -134,6 +168,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         u = urlparse(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        if u.path.startswith("/api/") and self.denied(q):
+            return
         routes = {
             "/api/summary": summary,
             "/api/runs": runs,
@@ -166,6 +202,8 @@ class Handler(BaseHTTPRequestHandler):
               "/api/tasks/cancel": lambda b: harness().cancel(b)}.get(urlparse(self.path).path)
         if not fn:
             return self.send(404, b'{"error": "not found"}')
+        if self.denied({k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}):
+            return
         n = int(self.headers.get("Content-Length") or 0)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
@@ -175,15 +213,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.cors()
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.end_headers()
 
 
 def main(port: int = 8000):
-    print(f"http://127.0.0.1:{port}")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    host = os.getenv("HOST", "127.0.0.1")
+    if host not in LOCAL_HOSTS and not os.getenv("HARNESS_TOKEN"):
+        sys.exit(f"refusing to listen on {host} without HARNESS_TOKEN: anyone could spend your model credits")
+    print(f"http://{host}:{port}" + ("  (access token required)" if os.getenv("HARNESS_TOKEN") else ""))
+    ThreadingHTTPServer((host, port), Handler).serve_forever()
 
 
 if __name__ == "__main__":
