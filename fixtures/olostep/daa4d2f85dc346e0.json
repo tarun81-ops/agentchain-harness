@@ -1,0 +1,10 @@
+{
+  "fn": "web_answer",
+  "arg": "how many starting players does each team field in an association football soccer match",
+  "result": {
+    "answer": "{\"result\":\"Each team fields 11 starting players.\"}",
+    "sources": [
+      "https://www.soccer.com/guide/how-many-players-on-a-soccer-field"
+    ]
+  }
+}

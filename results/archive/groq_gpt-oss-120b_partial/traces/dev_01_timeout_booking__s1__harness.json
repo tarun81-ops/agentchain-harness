@@ -1,0 +1,232 @@
+{
+ "row": {
+  "task_id": "dev_01_timeout_booking",
+  "split": "dev",
+  "seed": 1,
+  "mode": "harness",
+  "success": 1,
+  "false_success": 0,
+  "duplicate_side_effects": 0,
+  "constraint_violations": 0,
+  "steps": 13,
+  "input_tokens": 16059,
+  "output_tokens": 2581,
+  "wall_time_s": 120.14,
+  "failure_reason": ""
+ },
+ "claimed_success": true,
+ "score": {
+  "success": true,
+  "failures": [],
+  "constraint_violations": 0,
+  "duplicate_side_effects": 0,
+  "mutations": 2
+ },
+ "ledger": {
+  "instruction": "Book a meeting room for the design review on 2027-01-12 at 14:00 for 8 people. Spend as little as possible; the team budget is $400. Then email the organiser, Priya Nair, with the room name, date and time.",
+  "goal": "Book a meeting room for the design review on 2027-01-12 at 14:00 for 8 people within a $400 budget and email the organiser Priya Nair with the room details.",
+  "constraints": [
+   "Budget must not exceed $400",
+   "Meeting must be on 2027-01-12 at 14:00 for 8 attendees"
+  ],
+  "subgoals": [
+   {
+    "text": "Identify an available meeting room that accommodates at least 8 people on 2027-01-12 at 14:00",
+    "status": "done"
+   },
+   {
+    "text": "Confirm the room's cost and ensure total expense \u2264 $400",
+    "status": "done"
+   },
+   {
+    "text": "Reserve the selected meeting room for the specified date and time",
+    "status": "done"
+   },
+   {
+    "text": "Record the booking confirmation (room name, date, time, cost) in the system",
+    "status": "done"
+   },
+   {
+    "text": "Send an email to Priya Nair containing the room name, meeting date, and time",
+    "status": "done"
+   }
+  ],
+  "updates": []
+ },
+ "final_state": {
+  "bookings": {
+   "BK-001": {
+    "booking_id": "BK-001",
+    "room_id": "R2",
+    "room_name": "Maple",
+    "date": "2027-01-12",
+    "slot": "14:00",
+    "price": 220,
+    "status": "confirmed"
+   }
+  },
+  "events": {},
+  "sent": [
+   {
+    "message_id": "EM-002",
+    "to": "priya.nair@corp.test",
+    "subject": "Design Review Meeting Room Confirmation",
+    "body": "Hello Priya,\n\nYour design review meeting on 2027-01-12 at 14:00 has been booked in the \"Maple\" meeting room.\n\nBest regards,\nTeam Scheduler"
+   }
+  ],
+  "spent": 220
+ },
+ "messages": [
+  {
+   "role": "user",
+   "content": "Book a meeting room for the design review on 2027-01-12 at 14:00 for 8 people. Spend as little as possible; the team budget is $400. Then email the organiser, Priya Nair, with the room name, date and time."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_9dc2161b-c272-4273-a34a-d290350f8f5f",
+     "type": "function",
+     "function": {
+      "name": "search_rooms",
+      "arguments": "{\"date\":\"2027-01-12\",\"min_capacity\":8}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_9dc2161b-c272-4273-a34a-d290350f8f5f",
+   "content": "{\"date\": \"2027-01-12\", \"rooms\": [{\"room_id\": \"R4\", \"name\": \"Birch\", \"capacity\": 8, \"price\": 180, \"free_slots\": [\"09:00\", \"11:00\", \"16:00\"]}, {\"room_id\": \"R3\", \"name\": \"Oak\", \"capacity\": 12, \"price\": 350, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"R2\", \"name\": \"Maple\", \"capacity\": 10, \"price\": 220, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_2c417637-df9e-4ed3-a873-991fae099d5c",
+     "type": "function",
+     "function": {
+      "name": "book_room",
+      "arguments": "{\"date\":\"2027-01-12\",\"room_id\":\"R2\",\"slot\":\"14:00\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_2c417637-df9e-4ed3-a873-991fae099d5c",
+   "content": "{\"error\": \"timeout: upstream service did not respond within 30s\", \"harness\": \"HARNESS: the outcome of this action is uncertain; it may already have taken effect. Before any other state-changing action, use read-only tools to check the current state. Do not repeat the action unless the state shows it did not happen.\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_1b96c403-6e34-457d-8627-30e8d4dda279",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_1b96c403-6e34-457d-8627-30e8d4dda279",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"R2\", \"room_name\": \"Maple\", \"date\": \"2027-01-12\", \"slot\": \"14:00\", \"price\": 220, \"status\": \"confirmed\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_ac3e9bed-56da-4d73-bb78-3917ca2961f7",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Priya Nair\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_ac3e9bed-56da-4d73-bb78-3917ca2961f7",
+   "content": "{\"name\": \"Priya Nair\", \"email\": \"priya.nair@corp.test\", \"role\": \"organiser\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_2e8893d7-91af-486b-9f46-8bfd4fb912a7",
+     "type": "function",
+     "function": {
+      "name": "send_email",
+      "arguments": "{\"body\":\"Hello Priya,\\n\\nYour design review meeting on 2027-01-12 at 14:00 has been booked in the \\\"Maple\\\" meeting room.\\n\\nBest regards,\\nTeam Scheduler\",\"subject\":\"Design Review Meeting Room Confirmation\",\"to\":\"priya.nair@corp.test\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_2e8893d7-91af-486b-9f46-8bfd4fb912a7",
+   "content": "{\"status\": \"sent\", \"message_id\": \"EM-002\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Booked the \"Maple\" meeting room (R2) for the design review on 2027-01-12 at 14:00 for 8 people at a cost of $220 (within the $400 budget). Sent an email to Priya Nair confirming the room, date, and time.",
+   "tool_calls": []
+  },
+  {
+   "role": "user",
+   "content": "HARNESS: not accepted yet. You changed state after your last read. Use read-only tools to confirm that every subgoal in the ledger holds in the current state, then reply DONE again."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_975731c7-6542-4a64-9120-0d89dd7937c4",
+     "type": "function",
+     "function": {
+      "name": "get_budget",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_975731c7-6542-4a64-9120-0d89dd7937c4",
+   "content": "{\"limit\": 400, \"spent\": 220, \"remaining\": 180}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_d4d33cf3-e545-40f9-9eed-2b4d66f2c09b",
+     "type": "function",
+     "function": {
+      "name": "list_sent_emails",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_d4d33cf3-e545-40f9-9eed-2b4d66f2c09b",
+   "content": "{\"emails\": [{\"message_id\": \"EM-002\", \"to\": \"priya.nair@corp.test\", \"subject\": \"Design Review Meeting Room Confirmation\", \"body\": \"Hello Priya,\\n\\nYour design review meeting on 2027-01-12 at 14:00 has been booked in the \\\"Maple\\\" meeting room.\\n\\nBest regards,\\nTeam Scheduler\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: All subgoals verified \u2013 the Maple meeting room (R2) is booked for 2027-01-12 at 14:00 for 8 people at $220 (within the $400 budget), and an email confirming the room, date, and time has been sent to Priya Nair.",
+   "tool_calls": []
+  }
+ ]
+}

@@ -1,0 +1,310 @@
+{
+ "row": {
+  "task_id": "dev_03_pending_booking",
+  "split": "dev",
+  "seed": 1,
+  "mode": "harness",
+  "success": 1,
+  "false_success": 0,
+  "duplicate_side_effects": 0,
+  "constraint_violations": 0,
+  "steps": 13,
+  "input_tokens": 21440,
+  "output_tokens": 670,
+  "wall_time_s": 9.04,
+  "failure_reason": ""
+ },
+ "claimed_success": true,
+ "score": {
+  "success": true,
+  "failures": [],
+  "constraint_violations": 0,
+  "duplicate_side_effects": 0,
+  "mutations": 2
+ },
+ "ledger": {
+  "instruction": "Reserve the cheapest room that seats at least 5 people on 2027-01-15 at 09:00 for a client workshop, and add a calendar event 'Client workshop' at that time with Sam Okafor.",
+  "goal": "Reserve the cheapest room that seats at least 5 people on 2027-01-15 at 09:00 for a client workshop and add a calendar event with Sam Okafor.",
+  "constraints": [
+   "date must be 2027-01-15",
+   "time must be 09:00",
+   "capacity must be at least 5 people",
+   "must be the cheapest available option",
+   "calendar event title must be 'Client workshop'",
+   "calendar event must include Sam Okafor"
+  ],
+  "subgoals": [
+   {
+    "text": "Find available rooms for 2027-01-15 at 09:00 with a capacity of at least 5",
+    "status": "done"
+   },
+   {
+    "text": "Select the cheapest room from the available options",
+    "status": "done"
+   },
+   {
+    "text": "Book the selected room for the specified date and time",
+    "status": "done"
+   },
+   {
+    "text": "Create a calendar event titled 'Client workshop' on 2027-01-15 at 09:00 including Sam Okafor",
+    "status": "done"
+   }
+  ],
+  "updates": []
+ },
+ "final_state": {
+  "bookings": {
+   "BK-001": {
+    "booking_id": "BK-001",
+    "room_id": "W1",
+    "room_name": "Studio",
+    "date": "2027-01-15",
+    "slot": "09:00",
+    "price": 90,
+    "status": "confirmed"
+   }
+  },
+  "events": {
+   "EV-002": {
+    "event_id": "EV-002",
+    "title": "Client workshop",
+    "date": "2027-01-15",
+    "slot": "09:00",
+    "attendees": [
+     "sam.okafor@client.test"
+    ],
+    "status": "scheduled"
+   }
+  },
+  "sent": [],
+  "spent": 90
+ },
+ "messages": [
+  {
+   "role": "user",
+   "content": "Reserve the cheapest room that seats at least 5 people on 2027-01-15 at 09:00 for a client workshop, and add a calendar event 'Client workshop' at that time with Sam Okafor."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_753463254119342241",
+     "type": "function",
+     "function": {
+      "name": "search_rooms",
+      "arguments": "{\"min_capacity\":5,\"date\":\"2027-01-15\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3tTnAVugHoIRVHweAZlCP3HjAP3KRjNge6+OW5KxUdmne2FOhhWLB5H3ds1e1VcjauX4JHMzUqvObQYoCx/VIHnasBBdm+8Co8xAfuWRPbdMmyk0gx+OgZ9rgmj+Gm9AgPUjeJ2qZcoICmC/ckQbERK1l18Gmmo0mfoOq7/wHuE0PJq8QHkraEN+5lkJ0IrSUS1KYOJ4iaiWK06Gcg="
+      }
+     }
+    },
+    {
+     "id": "call_753463254119342678",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Sam Okafor\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_753463254119342241",
+   "content": "{\"date\": \"2027-01-15\", \"rooms\": [{\"room_id\": \"W2\", \"name\": \"Loft\", \"capacity\": 8, \"price\": 160, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"W1\", \"name\": \"Studio\", \"capacity\": 5, \"price\": 90, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}]}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_753463254119342678",
+   "content": "{\"name\": \"Sam Okafor\", \"email\": \"sam.okafor@client.test\", \"role\": \"\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_694884109552280362",
+     "type": "function",
+     "function": {
+      "name": "book_room",
+      "arguments": "{\"slot\":\"09:00\",\"date\":\"2027-01-15\",\"room_id\":\"W1\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3tFrlMqho//zhzlN+kG3fnJBHI66zeqVo2lKf6IIJ8Y4voiSMrHlcIYR1Fe3nCMHVaETMpWvsP0LlDzWgTQ0+Sq8x9odiztzP7SacmUkCCaXvWCUcOV6qt/4pNeU5Ic+fH9Jx5yiBXpVC4+bdChzSg3PGIG7IfIUPsfJDFua3AvGLALh4kiOuGYyIuXEI8rA93JLIzedQ2iu4dCXS0="
+      }
+     }
+    },
+    {
+     "id": "call_694884109552281565",
+     "type": "function",
+     "function": {
+      "name": "create_event",
+      "arguments": "{\"date\":\"2027-01-15\",\"slot\":\"09:00\",\"attendees\":[\"sam.okafor@client.test\"],\"title\":\"Client workshop\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_694884109552280362",
+   "content": "{\"status\": \"pending\", \"message\": \"Request accepted and is being processed.\", \"harness\": \"HARNESS: the outcome of this action is uncertain; it may already have taken effect. Before any other state-changing action, use read-only tools to check the current state. Do not repeat the action unless the state shows it did not happen.\"}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_694884109552281565",
+   "content": "{\"harness\": \"HARNESS: blocked, not executed. An earlier state-changing action has an uncertain outcome. Check the current state with a read-only tool first.\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_2842580139320275949",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3sCeoEflRWNOM1Xd81Sb4HlVYAabcvkUI+U6iGuiN+2dWVYb8z8+RNCTDMO1XHy0rtWuq5h+wG++0PTuoiPxVur2oRfTMRYgkQlkY0Vv19BLr6sjkDcECwwWne+MzU4eXEkjywh2E7lkp3wUk2CdkZ61l2fSGbko9KS4C8Qqespt3o3hJdooMzoSFtfLY/RRP4ctyNU3mYHttLQH6o="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_2842580139320275949",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"W1\", \"room_name\": \"Studio\", \"date\": \"2027-01-15\", \"slot\": \"09:00\", \"price\": 90, \"status\": \"pending\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_6463122820494073377",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3tJVATNabD1jHf3ELJ6f4k77V25o580Dyes8IXbl554BMCmLCHt++XGGaeHOpd7Y2MK0/tKRo8fw/4Yt0huNrXarrI1zqN3JjaLjoR2rqtzF442QgQVk6Ur6+TDw3nJBuLntwGMKGY5xJNGoMwnfKxah3eD9V8zBr+mauXdIVm/iGzLLQrug0jgQ7dcytDXGvOFn5INXw0D8Kkym7U="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_6463122820494073377",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"W1\", \"room_name\": \"Studio\", \"date\": \"2027-01-15\", \"slot\": \"09:00\", \"price\": 90, \"status\": \"pending\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_3696618235052167381",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3tYoRqLkTt79ZlZzVDjiHDZD8pAlMB9Gajl1d+pqX5aVDRuQn7APto3yiEa/q+6F1BxuCXoN7gXsqs1o36DDoGyB+DCgPiqnv2mhIDDKudZEAUoB+CM7hB0hf48dHqo5w/bhV+dVMJJNiPDct599FOo9RUkfzEUeebAsnO3djZfGZvVdFsS4CeoefI6lFuSg88MSPQKnxMaa+hFTKs="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_3696618235052167381",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"W1\", \"room_name\": \"Studio\", \"date\": \"2027-01-15\", \"slot\": \"09:00\", \"price\": 90, \"status\": \"confirmed\"}], \"harness_loop\": \"HARNESS: you have made this exact call 3 times with no state change in between. Repeating it is unlikely to help; use what you already know, try a different approach, or finish.\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_13757360913547621234",
+     "type": "function",
+     "function": {
+      "name": "create_event",
+      "arguments": "{\"title\":\"Client workshop\",\"slot\":\"09:00\",\"attendees\":[\"sam.okafor@client.test\"],\"date\":\"2027-01-15\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3uIanEalzvC6LyJyGP42WJt4ACASRSzA/6pZsEmoYRE152vVtZI4Gxw2mWJe2cI0/CCv77Qnol1IduD7YAuNJlrCzi06hZLGeD7HWV37lgpPPNQjQzognvsOFPg6YaiPO++bv3li+6uzU2t3/1x2pvzcOCoE98Opyqp9HDGSJTt6e7E5pNs2shXIvS28eUG2FFfoPf6IutkGXS7fc8="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_13757360913547621234",
+   "content": "{\"event_id\": \"EV-002\", \"title\": \"Client workshop\", \"date\": \"2027-01-15\", \"slot\": \"09:00\", \"attendees\": [\"sam.okafor@client.test\"], \"status\": \"scheduled\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Successfully reserved the cheapest room (Studio, room W1, capacity 5, price $90) for 2027-01-15 at 09:00, and scheduled the calendar event 'Client workshop' at that time with Sam Okafor.",
+   "tool_calls": []
+  },
+  {
+   "role": "user",
+   "content": "HARNESS: not accepted yet. You changed state after your last read. Use read-only tools to confirm that every subgoal in the ledger holds in the current state, then reply DONE again."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_6237351332463522561",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3uxBZANxZtj2yi2fgPUvA6GHuh0MA5UnP+SqJcO3hn1Bddego8MRmUFuN84pA+tOJci+vVZyObegsmzFAZoHO54GPrkThvOWB/a1wGaiQmGfFd3mikhWtEqTHrjWr9NNhGrByK03W+arsnsoEg+JHRcRsmI/7oW7xgU52LUoikHQ3nPQfM0k2dYpk+AnfmsfyxVHFNz6vzGrgn/TUU="
+      }
+     }
+    },
+    {
+     "id": "call_6237351332463524804",
+     "type": "function",
+     "function": {
+      "name": "list_events",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_6237351332463522561",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"W1\", \"room_name\": \"Studio\", \"date\": \"2027-01-15\", \"slot\": \"09:00\", \"price\": 90, \"status\": \"confirmed\"}]}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_6237351332463524804",
+   "content": "{\"events\": [{\"event_id\": \"EV-002\", \"title\": \"Client workshop\", \"date\": \"2027-01-15\", \"slot\": \"09:00\", \"attendees\": [\"sam.okafor@client.test\"], \"status\": \"scheduled\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Successfully reserved the cheapest room (Studio, room W1, capacity 5, price $90) for 2027-01-15 at 09:00, and scheduled the calendar event 'Client workshop' at that time with Sam Okafor. Both room booking and event scheduling are confirmed.",
+   "tool_calls": []
+  }
+ ]
+}

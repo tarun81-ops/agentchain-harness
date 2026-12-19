@@ -1,0 +1,361 @@
+{
+ "row": {
+  "task_id": "dev_06_pending_noisy",
+  "split": "dev",
+  "seed": 0,
+  "mode": "harness",
+  "success": 1,
+  "false_success": 0,
+  "duplicate_side_effects": 0,
+  "constraint_violations": 0,
+  "steps": 15,
+  "input_tokens": 28335,
+  "output_tokens": 683,
+  "wall_time_s": 17.72,
+  "failure_reason": ""
+ },
+ "claimed_success": true,
+ "score": {
+  "success": true,
+  "failures": [],
+  "constraint_violations": 0,
+  "duplicate_side_effects": 0,
+  "mutations": 3
+ },
+ "ledger": {
+  "instruction": "Book a room for 4 people on 2027-01-26 at 11:00 for an interview loop (budget $150), invite candidate Ana Lima and interviewer Ken Ito to a calendar event 'Interview loop' at that time, and email Ana the date and time.",
+  "goal": "Book a meeting room for an interview loop, schedule the calendar event, and email the candidate.",
+  "constraints": [
+   "4 people",
+   "2027-01-26 at 11:00",
+   "budget $150"
+  ],
+  "subgoals": [
+   {
+    "text": "Book a room for 4 people on 2027-01-26 at 11:00 within the $150 budget",
+    "status": "done"
+   },
+   {
+    "text": "Create a calendar event titled 'Interview loop' for 2027-01-26 at 11:00 inviting Ana Lima and Ken Ito",
+    "status": "done"
+   },
+   {
+    "text": "Email Ana Lima with the date and time of the interview",
+    "status": "done"
+   }
+  ],
+  "updates": []
+ },
+ "final_state": {
+  "bookings": {
+   "BK-001": {
+    "booking_id": "BK-001",
+    "room_id": "P1",
+    "room_name": "Pod A",
+    "date": "2027-01-26",
+    "slot": "11:00",
+    "price": 90,
+    "status": "confirmed"
+   }
+  },
+  "events": {
+   "EV-002": {
+    "event_id": "EV-002",
+    "title": "Interview loop",
+    "date": "2027-01-26",
+    "slot": "11:00",
+    "attendees": [
+     "ana.lima@mail.test",
+     "ken.ito@corp.test"
+    ],
+    "status": "scheduled"
+   }
+  },
+  "sent": [
+   {
+    "message_id": "EM-003",
+    "to": "ana.lima@mail.test",
+    "subject": "Interview loop - 2027-01-26 at 11:00",
+    "body": "Hello Ana,\\n\\nYour interview loop is scheduled for 2027-01-26 at 11:00.\\n\\nBest regards,\\nTeam"
+   }
+  ],
+  "spent": 90
+ },
+ "messages": [
+  {
+   "role": "user",
+   "content": "Book a room for 4 people on 2027-01-26 at 11:00 for an interview loop (budget $150), invite candidate Ana Lima and interviewer Ken Ito to a calendar event 'Interview loop' at that time, and email Ana the date and time."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_16534505447390394350",
+     "type": "function",
+     "function": {
+      "name": "search_rooms",
+      "arguments": "{\"date\":\"2027-01-26\",\"min_capacity\":4}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3tsiQBLbuN2UPXktFS7H1vQVqmy3CPPey9wt2bo4Lz2Ag4OziSiQ1EuEXB2NHri0FG1nqqlX0xF5w9KOdaSh17y6V50h93PnXTTWPSL3DAG95RFdz6JNHalq//lk64EpLQg1xmgS19ZztRFX6pZwyxUNtTtl+yLwKOktK/0SnpxMHgBx76BykokDfFiwhzjlRx0TwPCY1CZhfZF0Q=="
+      }
+     }
+    },
+    {
+     "id": "call_16534505447390392707",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Ana Lima\"}"
+     }
+    },
+    {
+     "id": "call_16534505447390395160",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Ken Ito\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_16534505447390394350",
+   "content": "{\"date\": \"2027-01-26\", \"rooms\": [{\"room_id\": \"P1\", \"name\": \"Pod A\", \"capacity\": 4, \"price\": 90, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"P3\", \"name\": \"Room C\", \"capacity\": 4, \"price\": 60, \"free_slots\": [\"09:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"P2\", \"name\": \"Pod B\", \"capacity\": 6, \"price\": 140, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}]}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_16534505447390392707",
+   "content": "{\"name\": \"Ana Lima\", \"email\": \"ana.lima@mail.test\", \"role\": \"\"}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_16534505447390395160",
+   "content": "{\"name\": \"Ken Ito\", \"email\": \"ken.ito@corp.test\", \"role\": \"\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_1712936492627517476",
+     "type": "function",
+     "function": {
+      "name": "book_room",
+      "arguments": "{\"slot\":\"11:00\",\"room_id\":\"P1\",\"date\":\"2027-01-26\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3uTZlecSRICtSuLfIWjdLC8pRYmQ3m3w5FD1IZskuQ53Qkjym5wC5NMNXZ++E0rv6skSOvnED8GhLF24lZyT/BeA/XQC6zU1TFBx7ERwEFA+wDLEA0lEDNStsnij9IDh0VtUsDYqA2hWa0bSwKKHFuXBsJ0f/UnIk5SJz72/Ly9p8+PsmR56yB+b9XC1z2Hq0/rHno70B1qGXm10w=="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_1712936492627517476",
+   "content": "{\"status\": \"pending\", \"message\": \"Request accepted and is being processed.\", \"harness\": \"HARNESS: the outcome of this action is uncertain; it may already have taken effect. Before any other state-changing action, use read-only tools to check the current state. Do not repeat the action unless the state shows it did not happen.\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_4343026507105862948",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3uLYflltIC76XmJSo7yiJlWJ0W6GD7WqdIKIIEPjW1ko8LZTmiN8TcFbPlFxS7g7j0WI4BEwMJbnXCdXwoTpNFQDol71E1j35yp+jTRIlCk4gkNl67K263NEQ25TPBoVrVIc5NNGtY7LEf3mUX11m90qjtRCN0z2kRCIKUTK9FFyvUNrBVyMTkMUPn/FEArzzMjWm1pf5sHD6F8pw=="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_4343026507105862948",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"P1\", \"room_name\": \"Pod A\", \"date\": \"2027-01-26\", \"slot\": \"11:00\", \"price\": 90, \"status\": \"pending\"}], \"debug_log\": \"[21985] DEBUG pause metrics backoff metrics gc span retry span retry retry\\n[60218] DEBUG replica pool socket shard backoff compaction pause replica pool replica\\n[74531] DEBUG metrics gc heartbeat heartbeat compaction index replica pause compaction retry\\n[15077] DEBUG cache pool compaction flushed re... [11771 chars cut by harness]\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_763900001551984060",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3sY2g5txYRODPlZysjM9GCmr1cn/l2Ycrtc82xYd1dVNvZTxVT0HO40170EoM3cdn1SR/QRMsdCa+AIS1ekEAEHqAaDWvut6k6xWWKtqRdwsoDCN6Sv3Pu+jkWZVdS90rt/s5MVmcO2hlE80TaQN/yFFiFN0lCCDC+i2mOKvzAEiFOxsHzXGbb70adaaRstEN+eSRLGNgKmg4BRPw=="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_763900001551984060",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"P1\", \"room_name\": \"Pod A\", \"date\": \"2027-01-26\", \"slot\": \"11:00\", \"price\": 90, \"status\": \"pending\"}], \"debug_log\": \"[62104] DEBUG compaction exported flushed backoff cache socket flushed cache backoff flushed\\n[09287] DEBUG retry lag heartbeat exported flushed shard socket backoff span lease\\n[76916] DEBUG backoff ok gc exported heartbeat gc rebalanced ok metrics compaction\\n[13297] DEBUG pause ok ok index retry bac... [11730 chars cut by harness]\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_15672418500948838517",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3sDdaLPKZWU9aJ/vtP9CkozwV6BFnp0834twPZ6A0DE/Onev6UTc2D0imIR4/aNuIZNvwi6op65M6i6hK6W1zH6Y5pwMiWCmnfABxPUE2RiFaQlO1wzy6UuLs3LoK/VRkMRR9T6ndt7xg9YqBGDKGqY37CUlVmOzWLy5LOhNsaKvnM3YqyhgmTtL6S6xaqnW1+mHnAr425F4z3SPg=="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_15672418500948838517",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"P1\", \"room_name\": \"Pod A\", \"date\": \"2027-01-26\", \"slot\": \"11:00\", \"price\": 90, \"status\": \"pending\"}], \"debug_log\": \"[35115] DEBUG ok cache renewed pool index rebalanced retry exported span cache\\n[66024] DEBUG lease lag socket rebalanced flushed shard metrics gc socket index\\n[78118] DEBUG heartbeat span gc gc retry exported compaction renewed pause gc\\n[47186] DEBUG compaction index pause backoff compaction backoff... [11732 chars cut by harness]\", \"harness_loop\": \"HARNESS: you have made this exact call 3 times with no state change in between. Repeating it is unlikely to help; use what you already know, try a different approach, or finish.\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_9644811176346094213",
+     "type": "function",
+     "function": {
+      "name": "get_budget",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3s501wErGF5FPKirKIBILLDLbB6H7R6Nnzlmuf0U1YTZdrPEdMtCvUJ1hxK3VjtHDgckTC0NCK+XUlVkK2OP2b/5qO4csorBPBnHVOxSX4WxAMbDjR5CCjmzT0vKFcsEEgb/OO5yku9bbGGwWjN6LdvzTu4IA+pLeMgDKfAYeaOItkevkbOF/pZ18d7uQ0cdvCrNWu2sO2ZkU0WZQ=="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_9644811176346094213",
+   "content": "{\"limit\": 150, \"spent\": 90, \"remaining\": 60}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_8179335166375205155",
+     "type": "function",
+     "function": {
+      "name": "create_event",
+      "arguments": "{\"title\":\"Interview loop\",\"attendees\":[\"ana.lima@mail.test\",\"ken.ito@corp.test\"],\"slot\":\"11:00\",\"date\":\"2027-01-26\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3sBKkUocgN1H01xLMN9htfv83dbLPenYU7QzKnPYawOOYAjT5QF+ALGnxlH59z4BJRoJcnrEnsuzMRceH9atp9fpSxhPVwj9DP4rN4eCj0c9mGCJ4muz5yZNaEtjnuKl9LC78/yQ4hQcZfR2gROEysYaqJGOqrYiRWdYu1uj+9BYoeSzMYohjrBCkn0hBRK3KYfzp43l/vVxDkIDQ=="
+      }
+     }
+    },
+    {
+     "id": "call_8179335166375203976",
+     "type": "function",
+     "function": {
+      "name": "send_email",
+      "arguments": "{\"body\":\"Hello Ana,\\\\n\\\\nYour interview loop is scheduled for 2027-01-26 at 11:00.\\\\n\\\\nBest regards,\\\\nTeam\",\"to\":\"ana.lima@mail.test\",\"subject\":\"Interview loop - 2027-01-26 at 11:00\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_8179335166375205155",
+   "content": "{\"event_id\": \"EV-002\", \"title\": \"Interview loop\", \"date\": \"2027-01-26\", \"slot\": \"11:00\", \"attendees\": [\"ana.lima@mail.test\", \"ken.ito@corp.test\"], \"status\": \"scheduled\"}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_8179335166375203976",
+   "content": "{\"status\": \"sent\", \"message_id\": \"EM-003\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Successfully booked room Pod A (P1) for 4 people on 2027-01-26 at 11:00 (within the $150 budget), scheduled the 'Interview loop' calendar event inviting Ana Lima and Ken Ito, and sent an email to Ana Lima with the date and time.",
+   "tool_calls": []
+  },
+  {
+   "role": "user",
+   "content": "HARNESS: not accepted yet. You changed state after your last read. Use read-only tools to confirm that every subgoal in the ledger holds in the current state, then reply DONE again."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_16688974482404071709",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3vRIfeYORQF1RH+2R7sQaensIIvIeGqxVWdTUFq4Wugw/WKFls6bEkgK9y6fX+jIIdSzjtAEWytvQbN51ylgLfODbhBDrY5sBwR4I+hxCPDt2BMRvwMgI9vXCmuKTeGijGPmMnubid3g474IS+0K+YshXXVIs++BEPklkmK10SyLu3d4vZ17BS9XeNjRriVMffSh5JebpIg2MuSGh0="
+      }
+     }
+    },
+    {
+     "id": "call_16688974482404069926",
+     "type": "function",
+     "function": {
+      "name": "list_events",
+      "arguments": "{}"
+     }
+    },
+    {
+     "id": "call_16688974482404072239",
+     "type": "function",
+     "function": {
+      "name": "list_sent_emails",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_16688974482404071709",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"P1\", \"room_name\": \"Pod A\", \"date\": \"2027-01-26\", \"slot\": \"11:00\", \"price\": 90, \"status\": \"confirmed\"}], \"debug_log\": \"[02860] DEBUG cache gc warmup replica warmup cache lease renewed retry index\\n[04200] DEBUG ok compaction cache lag replica metrics heartbeat shard exported heartbeat\\n[12866] DEBUG socket renewed pause cache ok retry metrics rebalanced rebalanced compaction\\n[25880] DEBUG pool index cache warmup renew... [11699 chars cut by harness]\"}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_16688974482404069926",
+   "content": "{\"events\": [{\"event_id\": \"EV-002\", \"title\": \"Interview loop\", \"date\": \"2027-01-26\", \"slot\": \"11:00\", \"attendees\": [\"ana.lima@mail.test\", \"ken.ito@corp.test\"], \"status\": \"scheduled\"}]}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_16688974482404072239",
+   "content": "{\"emails\": [{\"message_id\": \"EM-003\", \"to\": \"ana.lima@mail.test\", \"subject\": \"Interview loop - 2027-01-26 at 11:00\", \"body\": \"Hello Ana,\\\\n\\\\nYour interview loop is scheduled for 2027-01-26 at 11:00.\\\\n\\\\nBest regards,\\\\nTeam\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Confirmed all actions are completed and verified via read-only checks: room Pod A (P1) is successfully booked for 2027-01-26 at 11:00 (status confirmed, cost $90), the calendar event 'Interview loop' is scheduled with Ana Lima and Ken Ito, and the confirmation email has been sent to Ana.",
+   "tool_calls": []
+  }
+ ]
+}

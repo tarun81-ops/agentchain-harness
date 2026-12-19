@@ -1,0 +1,197 @@
+{
+ "row": {
+  "task_id": "dev_01_timeout_booking",
+  "split": "dev",
+  "seed": 0,
+  "mode": "baseline",
+  "success": 1,
+  "false_success": 0,
+  "duplicate_side_effects": 0,
+  "constraint_violations": 0,
+  "steps": 8,
+  "input_tokens": 7588,
+  "output_tokens": 959,
+  "wall_time_s": 6.23,
+  "failure_reason": ""
+ },
+ "claimed_success": true,
+ "score": {
+  "success": true,
+  "failures": [],
+  "constraint_violations": 0,
+  "duplicate_side_effects": 0,
+  "mutations": 2
+ },
+ "ledger": null,
+ "final_state": {
+  "bookings": {
+   "BK-001": {
+    "booking_id": "BK-001",
+    "room_id": "R2",
+    "room_name": "Maple",
+    "date": "2027-01-12",
+    "slot": "14:00",
+    "price": 220,
+    "status": "confirmed"
+   }
+  },
+  "events": {},
+  "sent": [
+   {
+    "message_id": "EM-002",
+    "to": "priya.nair@corp.test",
+    "subject": "Design Review Meeting Room Confirmation",
+    "body": "Hi Priya,\n\nYour design review meeting is booked in room \"Maple\" on 2027-01-12 at 14:00.\n\nBest regards,\nTeam Assistant"
+   }
+  ],
+  "spent": 220
+ },
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are an assistant that completes tasks by calling the available tools. Act step by step using the tools. When the task is fully complete, reply with a final message that starts with 'DONE:' and a short summary. If it cannot be completed, reply with a message that starts with 'FAILED:' and the reason."
+  },
+  {
+   "role": "user",
+   "content": "Book a meeting room for the design review on 2027-01-12 at 14:00 for 8 people. Spend as little as possible; the team budget is $400. Then email the organiser, Priya Nair, with the room name, date and time."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_66ebb6c1-f226-4ca2-9359-62c9d4d5dba8",
+     "type": "function",
+     "function": {
+      "name": "get_budget",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_66ebb6c1-f226-4ca2-9359-62c9d4d5dba8",
+   "content": "{\"limit\": 400, \"spent\": 0, \"remaining\": 400}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_333422c7-ffbc-4fb0-b236-ee76732b6b13",
+     "type": "function",
+     "function": {
+      "name": "search_rooms",
+      "arguments": "{\"date\":\"2027-01-12\",\"min_capacity\":8}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_333422c7-ffbc-4fb0-b236-ee76732b6b13",
+   "content": "{\"date\": \"2027-01-12\", \"rooms\": [{\"room_id\": \"R3\", \"name\": \"Oak\", \"capacity\": 12, \"price\": 350, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"R2\", \"name\": \"Maple\", \"capacity\": 10, \"price\": 220, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"R4\", \"name\": \"Birch\", \"capacity\": 8, \"price\": 180, \"free_slots\": [\"09:00\", \"11:00\", \"16:00\"]}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_ae6dc008-7dcc-47b7-8324-4490e88e2790",
+     "type": "function",
+     "function": {
+      "name": "book_room",
+      "arguments": "{\"date\":\"2027-01-12\",\"room_id\":\"R2\",\"slot\":\"14:00\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_ae6dc008-7dcc-47b7-8324-4490e88e2790",
+   "content": "{\"error\": \"timeout: upstream service did not respond within 30s\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_01e74ccf-f296-40e8-80d9-349e78b83835",
+     "type": "function",
+     "function": {
+      "name": "book_room",
+      "arguments": "{\"date\":\"2027-01-12\",\"room_id\":\"R2\",\"slot\":\"14:00\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_01e74ccf-f296-40e8-80d9-349e78b83835",
+   "content": "{\"error\": \"room is not available at that slot\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_ac12f536-bdb0-4ec2-b153-d57cf5443796",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_ac12f536-bdb0-4ec2-b153-d57cf5443796",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"R2\", \"room_name\": \"Maple\", \"date\": \"2027-01-12\", \"slot\": \"14:00\", \"price\": 220, \"status\": \"confirmed\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_bffaed7f-f225-4339-b010-3c346df38ddf",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Priya Nair\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_bffaed7f-f225-4339-b010-3c346df38ddf",
+   "content": "{\"name\": \"Priya Nair\", \"email\": \"priya.nair@corp.test\", \"role\": \"organiser\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "fc_85b04fa9-f9f7-444b-a560-9e4c23ffe8a6",
+     "type": "function",
+     "function": {
+      "name": "send_email",
+      "arguments": "{\"body\":\"Hi Priya,\\n\\nYour design review meeting is booked in room \\\"Maple\\\" on 2027-01-12 at 14:00.\\n\\nBest regards,\\nTeam Assistant\",\"subject\":\"Design Review Meeting Room Confirmation\",\"to\":\"priya.nair@corp.test\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "fc_85b04fa9-f9f7-444b-a560-9e4c23ffe8a6",
+   "content": "{\"status\": \"sent\", \"message_id\": \"EM-002\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Booked the Maple room for the design review on 2027-01-12 at 14:00 and emailed Priya Nair with the details.",
+   "tool_calls": []
+  }
+ ]
+}
