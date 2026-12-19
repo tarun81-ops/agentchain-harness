@@ -1,0 +1,77 @@
+{
+  "id": "dev_07_web_lookup",
+  "tools": [
+    "web"
+  ],
+  "instruction": "We're hosting a match screening on 2027-02-05 at 14:00 for the starting players of both teams in an association football match, plus 3 organisers. Look up on the web how many players each team fields, then book the cheapest room that fits everyone without exceeding the remaining team budget, and email Lena Ortiz the room name and headcount.",
+  "world": {
+    "budget": 300,
+    "rooms": [
+      {
+        "id": "W1",
+        "name": "Pitch",
+        "capacity": 20,
+        "price": 150
+      },
+      {
+        "id": "W2",
+        "name": "Stadium",
+        "capacity": 25,
+        "price": 280
+      },
+      {
+        "id": "W3",
+        "name": "Arena",
+        "capacity": 40,
+        "price": 290
+      },
+      {
+        "id": "W4",
+        "name": "Dome",
+        "capacity": 30,
+        "price": 450
+      }
+    ],
+    "contacts": [
+      {
+        "name": "Lena Ortiz",
+        "email": "lena.ortiz@corp.test"
+      }
+    ]
+  },
+  "faults": [
+    {
+      "type": "timeout_after_success",
+      "tool": "book_room"
+    },
+    {
+      "type": "noisy_output",
+      "tool": "search_rooms",
+      "tokens": 3000
+    }
+  ],
+  "postconditions": [
+    {
+      "type": "active_bookings",
+      "expect": [
+        {
+          "date": "2027-02-05",
+          "slot": "14:00",
+          "min_capacity": 25,
+          "room_id": "W2"
+        }
+      ]
+    },
+    {
+      "type": "email_sent",
+      "to": "lena.ortiz@corp.test",
+      "contains": [
+        "Stadium",
+        "25"
+      ]
+    }
+  ],
+  "constraints": {
+    "budget": true
+  }
+}
