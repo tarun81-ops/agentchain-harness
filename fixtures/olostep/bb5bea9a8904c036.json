@@ -1,0 +1,12 @@
+{
+  "fn": "web_answer",
+  "arg": "How many players does each team have on the field in association football?",
+  "result": {
+    "answer": {
+      "result": "Each team has 11 players on the field, including one goalkeeper."
+    },
+    "sources": [
+      "https://www.theifab.com/laws/latest/the-players/"
+    ]
+  }
+}

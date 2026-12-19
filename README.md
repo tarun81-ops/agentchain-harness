@@ -44,6 +44,8 @@ Faults are configured per task:
 - `goal_change`: a mid-run notice, e.g. the speaker changes availability. The world and the postconditions change with it.
 - `noisy_output`: thousands of tokens of log noise that push early instructions out of the context window.
 
+**Live web tools (Olostep).** Tasks that list `"tools": ["web"]` also get `web_answer` and `web_scrape` (`sim/tools/web.py`), which are backed by [Olostep](https://docs.olostep.com). The first live response is recorded to `fixtures/olostep/`, and every later identical call replays it. Baseline and harness therefore see the same web data, and trials stay repeatable (`OLOSTEP_MODE=record|replay|live`). Other tasks keep their original 12 functions.
+
 `sim/scorer.py` alone decides success, from the final world state. Sets of bookings and events must match **exactly** (nothing missing, nothing extra). Email count limits and constraints (budget, max price) are also checked.
 
 ## Harness components (`harness/`)
