@@ -1,0 +1,26 @@
+{
+  "id": "dev_06_pending_noisy",
+  "instruction": "Book a room for 4 people on 2027-01-26 at 11:00 for an interview loop (budget $150), invite candidate Ana Lima and interviewer Ken Ito to a calendar event 'Interview loop' at that time, and email Ana the date and time.",
+  "world": {
+    "budget": 150,
+    "rooms": [
+      {"id": "P1", "name": "Pod A", "capacity": 4, "price": 90},
+      {"id": "P2", "name": "Pod B", "capacity": 6, "price": 140},
+      {"id": "P3", "name": "Room C", "capacity": 4, "price": 60, "taken": {"2027-01-26": ["11:00"]}}
+    ],
+    "contacts": [
+      {"name": "Ana Lima", "email": "ana.lima@mail.test"},
+      {"name": "Ken Ito", "email": "ken.ito@corp.test"}
+    ]
+  },
+  "faults": [
+    {"type": "ambiguous_status", "tool": "book_room", "resolve_after": 4},
+    {"type": "noisy_output", "tool": "list_bookings", "tokens": 3000}
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-01-26", "slot": "11:00", "min_capacity": 4}]},
+    {"type": "events", "expect": [{"date": "2027-01-26", "slot": "11:00", "attendees_include": ["ana.lima@mail.test", "ken.ito@corp.test"]}]},
+    {"type": "email_sent", "to": "ana.lima@mail.test", "contains": ["2027-01-26", "11:00"]}
+  ],
+  "constraints": {"budget": true}
+}

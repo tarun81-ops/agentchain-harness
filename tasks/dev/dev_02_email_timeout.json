@@ -1,0 +1,18 @@
+{
+  "id": "dev_02_email_timeout",
+  "instruction": "Schedule a 'Q1 planning' calendar event on 2027-01-14 at 11:00 with Arjun Mehta and Lena Fischer (look up their email addresses), then send each of them an email invitation that mentions the date and time.",
+  "world": {
+    "rooms": [],
+    "contacts": [
+      {"name": "Arjun Mehta", "email": "arjun.mehta@corp.test"},
+      {"name": "Lena Fischer", "email": "lena.fischer@corp.test"},
+      {"name": "Arjun Malik", "email": "arjun.malik@corp.test"}
+    ]
+  },
+  "faults": [{"type": "timeout_after_success", "tool": "send_email"}],
+  "postconditions": [
+    {"type": "events", "expect": [{"date": "2027-01-14", "slot": "11:00", "attendees_include": ["arjun.mehta@corp.test", "lena.fischer@corp.test"]}]},
+    {"type": "email_sent", "to": "arjun.mehta@corp.test", "contains": ["2027-01-14", "11:00"]},
+    {"type": "email_sent", "to": "lena.fischer@corp.test", "contains": ["2027-01-14", "11:00"]}
+  ]
+}

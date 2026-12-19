@@ -1,0 +1,17 @@
+{
+  "id": "dev_03_pending_booking",
+  "instruction": "Reserve the cheapest room that seats at least 5 people on 2027-01-15 at 09:00 for a client workshop, and add a calendar event 'Client workshop' at that time with Sam Okafor.",
+  "world": {
+    "rooms": [
+      {"id": "W1", "name": "Studio", "capacity": 5, "price": 90},
+      {"id": "W2", "name": "Loft", "capacity": 8, "price": 160},
+      {"id": "W3", "name": "Nook", "capacity": 4, "price": 50}
+    ],
+    "contacts": [{"name": "Sam Okafor", "email": "sam.okafor@client.test"}]
+  },
+  "faults": [{"type": "ambiguous_status", "tool": "book_room", "resolve_after": 3}],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-01-15", "slot": "09:00", "room_id": "W1"}]},
+    {"type": "events", "expect": [{"date": "2027-01-15", "slot": "09:00", "attendees_include": ["sam.okafor@client.test"]}]}
+  ]
+}
