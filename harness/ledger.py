@@ -10,6 +10,15 @@ PLAN_PROMPT = ("Read the task below and extract a plan. Reply with only JSON of 
                "Task: ")
 
 
+def obj(**props) -> dict:
+    """A strict JSON Schema object (every property required, nothing extra) for structured model replies."""
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+
+
+STR, STRS, INTS = {"type": "string"}, {"type": "array", "items": {"type": "string"}}, {"type": "array", "items": {"type": "integer"}}
+PLAN_SCHEMA = obj(goal=STR, constraints=STRS, subgoals=STRS)
+
+
 def parse_json(text):
     m = re.search(r"\{.*\}", text or "", re.S)
     try:
@@ -23,7 +32,7 @@ def _strs(xs):
 
 
 def plan(llm, instruction: str) -> dict:
-    p = parse_json(llm.chat([{"role": "user", "content": PLAN_PROMPT + instruction}])["content"]) or {}
+    p = parse_json(llm.chat([{"role": "user", "content": PLAN_PROMPT + instruction}], schema=PLAN_SCHEMA)["content"]) or {}
     return {"goal": str(p.get("goal") or instruction), "constraints": _strs(p.get("constraints")),
             "subgoals": _strs(p.get("subgoals")) or [instruction]}
 

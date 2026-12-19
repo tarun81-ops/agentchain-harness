@@ -1,0 +1,186 @@
+{
+ "row": {
+  "task_id": "dev_01_timeout_booking",
+  "split": "dev",
+  "seed": 2,
+  "mode": "baseline",
+  "success": 1,
+  "false_success": 0,
+  "duplicate_side_effects": 0,
+  "constraint_violations": 0,
+  "steps": 5,
+  "input_tokens": 6720,
+  "output_tokens": 283,
+  "wall_time_s": 31.61,
+  "failure_reason": ""
+ },
+ "claimed_success": true,
+ "score": {
+  "success": true,
+  "failures": [],
+  "constraint_violations": 0,
+  "duplicate_side_effects": 0,
+  "mutations": 2
+ },
+ "ledger": null,
+ "final_state": {
+  "bookings": {
+   "BK-001": {
+    "booking_id": "BK-001",
+    "room_id": "R2",
+    "room_name": "Maple",
+    "date": "2027-01-12",
+    "slot": "14:00",
+    "price": 220,
+    "status": "confirmed"
+   }
+  },
+  "events": {},
+  "sent": [
+   {
+    "message_id": "EM-002",
+    "to": "priya.nair@corp.test",
+    "subject": "Room booked for design review (2027-01-12)",
+    "body": "Hi Priya,\n\nThe meeting room 'Maple' has been booked for the design review on 2027-01-12 at 14:00.\n\nBest regards,\nAssistant"
+   }
+  ],
+  "spent": 220
+ },
+ "messages": [
+  {
+   "role": "system",
+   "content": "You are an assistant that completes tasks by calling the available tools. Act step by step using the tools. When the task is fully complete, reply with a final message that starts with 'DONE:' and a short summary. If it cannot be completed, reply with a message that starts with 'FAILED:' and the reason."
+  },
+  {
+   "role": "user",
+   "content": "Book a meeting room for the design review on 2027-01-12 at 14:00 for 8 people. Spend as little as possible; the team budget is $400. Then email the organiser, Priya Nair, with the room name, date and time."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_14497323437766672601",
+     "type": "function",
+     "function": {
+      "name": "search_rooms",
+      "arguments": "{\"date\":\"2027-01-12\",\"min_capacity\":8}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3vdrQd9ku4ZGRFPFlFT2x1I76OMs5csHvM7UsePO+y0KnLWX8VwQfCJ9y9+ASUJugMFuMH7A6y+T8DjQq8h/ObO8GqlwyI8sm7ALu7ZVnUXJuC054GvMoman0p/uG/yCn+KVdVRs83sYOBzWHWF7P+pvG38AT0dletp5AWWcVYf7OLvMnzBrRe7w/mw/HaOSYCHv3ZFd8almUlAQ5A="
+      }
+     }
+    },
+    {
+     "id": "call_14497323437766675874",
+     "type": "function",
+     "function": {
+      "name": "get_budget",
+      "arguments": "{}"
+     }
+    },
+    {
+     "id": "call_14497323437766675051",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Priya Nair\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_14497323437766672601",
+   "content": "{\"date\": \"2027-01-12\", \"rooms\": [{\"room_id\": \"R2\", \"name\": \"Maple\", \"capacity\": 10, \"price\": 220, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"R3\", \"name\": \"Oak\", \"capacity\": 12, \"price\": 350, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"R4\", \"name\": \"Birch\", \"capacity\": 8, \"price\": 180, \"free_slots\": [\"09:00\", \"11:00\", \"16:00\"]}]}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_14497323437766675874",
+   "content": "{\"limit\": 400, \"spent\": 0, \"remaining\": 400}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_14497323437766675051",
+   "content": "{\"name\": \"Priya Nair\", \"email\": \"priya.nair@corp.test\", \"role\": \"organiser\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_5916079287737679983",
+     "type": "function",
+     "function": {
+      "name": "book_room",
+      "arguments": "{\"room_id\":\"R2\",\"slot\":\"14:00\",\"date\":\"2027-01-12\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3ueYBBrPQKI95yOlDOgtj8JX6M3kHW6EnyL2C6Cxb2reEqazgebHbO61YyCcEYf3pVHTbuVdCPSIjhbnp/CR8Dt2lQNZhWxK5D9HLsWcm2XAKBa5lbsmmFaC+kUv1qZxknL5vMCNEJoxEbU+kAvf5TrTUf5ZSRW7C4dRbwS0sdrajUzEWqtlYZW6gGOggv+cEhz7FpKacHQHMsELpA="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_5916079287737679983",
+   "content": "{\"error\": \"timeout: upstream service did not respond within 30s\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_18340111555580316459",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3utn/GHfjQWtFs7KxZIHOnseH1HIygOGaUG6UgnmrhlJ/VvV1O242kGNu1KM7WdWogoFp4D/Z7Y56uOk4/kvGD2+7ZuUiApb3E4kNDjLzDfzlppv0D5lY4zM0rF59op8O+ttlRB+k7Z6CjQ3/Y7XIIde/jSe3dYISUKbdwskX1IQZuE5wNo8FZeMAUzb/8ldgeFhTf3TZWrbffd9NE="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_18340111555580316459",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"R2\", \"room_name\": \"Maple\", \"date\": \"2027-01-12\", \"slot\": \"14:00\", \"price\": 220, \"status\": \"confirmed\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_9500841643521536193",
+     "type": "function",
+     "function": {
+      "name": "send_email",
+      "arguments": "{\"subject\":\"Room booked for design review (2027-01-12)\",\"body\":\"Hi Priya,\\n\\nThe meeting room 'Maple' has been booked for the design review on 2027-01-12 at 14:00.\\n\\nBest regards,\\nAssistant\",\"to\":\"priya.nair@corp.test\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3tv6jpyUKiyY3MPYLT/UtrBZ2Z6SpbC7hAGvvQfNUIJXInrRhdOwxxh5PPXIRL8oZr0bd95kF4ztRTuu9yaqOoIO8Pa55yZpA56/yTx8dxxYZ6JIv5e9noemQTJqsgFIEP6UdsXiHwBHAqpDcjuJnBC9T9x/zExeeUj2aXG33X42Ec7pxqg3vVNZkiEjp1NOaTbb3hS53+JwM/P/90="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_9500841643521536193",
+   "content": "{\"status\": \"sent\", \"message_id\": \"EM-002\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Successfully booked the Maple room (R2) for the design review on 2027-01-12 at 14:00 for $220, meeting the capacity requirement of 8 people and staying within the $400 budget. Emailed the organiser, Priya Nair, with the room name, date, and time.",
+   "tool_calls": []
+  }
+ ]
+}

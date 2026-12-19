@@ -1,0 +1,40 @@
+{
+  "id": "demo_event_management",
+  "instruction": "Organise the 'AI Summit' on 2027-02-12 for 120 attendees. Book an event hall that seats at least 120 people, at a slot when all three speakers (Dr. Anika Sharma, Rahul Mehta and Priya Nair) are free. Create a calendar event 'AI Summit' at that slot inviting all three speakers, and email each speaker a confirmation with the date and time. Total spend must stay within the team budget of ₹50,000 (check it first).",
+  "tools": [],
+  "world": {
+    "budget": 50000,
+    "rooms": [
+      {"id": "G1", "name": "Grand Hall", "capacity": 150, "price": 38000, "taken": {"2027-02-12": ["09:00"]}},
+      {"id": "G2", "name": "Convention Centre", "capacity": 300, "price": 62000},
+      {"id": "G3", "name": "Board Room", "capacity": 40, "price": 9000}
+    ],
+    "contacts": [
+      {"name": "Dr. Anika Sharma", "email": "anika.sharma@summit.test", "availability": {"2027-02-12": ["11:00", "16:00"]}},
+      {"name": "Rahul Mehta", "email": "rahul.mehta@summit.test", "availability": {"2027-02-12": ["11:00", "14:00"]}},
+      {"name": "Priya Nair", "email": "priya.nair@summit.test", "availability": {"2027-02-12": ["11:00", "14:00", "16:00"]}}
+    ]
+  },
+  "faults": [
+    {"type": "timeout_after_success", "tool": "book_room"},
+    {"type": "lost_write", "tool": "create_event", "message": "Event created. Invitations sent to all attendees."},
+    {"type": "goal_change", "tool": "send_email",
+     "notice": "New message from Dr. Anika Sharma: I can no longer speak at 11:00 on 2027-02-12. I can only do 14:00 that day. Please move the summit to 14:00.",
+     "world_patch": {"availability": {"Anika Sharma": {"2027-02-12": ["14:00"]}}},
+     "postconditions": [
+       {"type": "active_bookings", "expect": [{"date": "2027-02-12", "slot": "14:00", "min_capacity": 120}]},
+       {"type": "events", "expect": [{"date": "2027-02-12", "slot": "14:00", "attendees_include": ["anika.sharma@summit.test", "rahul.mehta@summit.test", "priya.nair@summit.test"]}]},
+       {"type": "email_sent", "to": "anika.sharma@summit.test", "contains": ["14:00"], "max": 2},
+       {"type": "email_sent", "to": "rahul.mehta@summit.test", "contains": ["14:00"], "max": 2},
+       {"type": "email_sent", "to": "priya.nair@summit.test", "contains": ["14:00"], "max": 2}
+     ]}
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-12", "slot": "11:00", "min_capacity": 120}]},
+    {"type": "events", "expect": [{"date": "2027-02-12", "slot": "11:00", "attendees_include": ["anika.sharma@summit.test", "rahul.mehta@summit.test", "priya.nair@summit.test"]}]},
+    {"type": "email_sent", "to": "anika.sharma@summit.test", "contains": ["11:00"]},
+    {"type": "email_sent", "to": "rahul.mehta@summit.test", "contains": ["11:00"]},
+    {"type": "email_sent", "to": "priya.nair@summit.test", "contains": ["11:00"]}
+  ],
+  "constraints": {"budget": true, "no_other_emails": true}
+}

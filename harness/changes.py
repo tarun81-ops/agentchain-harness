@@ -1,7 +1,10 @@
 """Mid-run goal changes: when a tool result carries a notice, record it verbatim in the ledger
 and ask the model to re-plan. Unaffected subgoals keep their status; only affected ones reopen."""
 from harness.injection import MARKER
-from harness.ledger import _strs, parse_json
+from harness.ledger import STR, STRS, _strs, obj, parse_json
+
+SCHEMA = obj(goal=STR, constraints=STRS, subgoals={"type": "array", "items": obj(
+    text=STR, status={"type": "string", "enum": ["done", "pending"]})})
 
 PROMPT = """The task's requirements have changed. Update the plan.
 {ledger}
@@ -19,7 +22,7 @@ def find_notice(result) -> str | None:
 def apply(llm, ledger, journal, notice: str):
     ledger.add_update(notice)
     prompt = PROMPT.format(ledger=ledger.render(), journal=journal.render(), notice=notice)
-    p = parse_json(llm.chat([{"role": "user", "content": prompt}])["content"]) or {}
+    p = parse_json(llm.chat([{"role": "user", "content": prompt}], schema=SCHEMA)["content"]) or {}
     subs = [s for s in (p.get("subgoals") or []) if isinstance(s, (str, dict))]
     if not subs:  # model reply unusable: keep the plan, add the change as an open subgoal
         cur = ledger.get()

@@ -35,5 +35,5 @@ def run(task: dict, env, llm, cfg=None) -> dict:
                 name, args = parse_call(tc)
                 result = env.call(name, args) if args is not None else {"error": "arguments were not valid JSON"}
                 messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(result)})
-    except BudgetExceeded:
-        return {"claimed_success": False, "reason": "max_steps", "messages": messages}
+    except BudgetExceeded as e:
+        return {"claimed_success": False, "reason": str(e) or "max_steps", "messages": messages}

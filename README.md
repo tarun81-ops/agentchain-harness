@@ -6,8 +6,9 @@ tools, tasks and limits** running a plain ReAct loop.
 
 ## Pitch
 **An execution harness that wraps a tool-using LLM agent and makes it finish tasks reliably when tools time
-out, return ambiguous results, change goals mid-task or carry injected instructions.** The model is reached
-through an ordinary API key. The value is in what the harness does *between* the model and its tools:
+out, return ambiguous results, change goals mid-task or carry injected instructions.** The model is
+**NVIDIA Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`), the only model, used identically by the baseline
+and the harness. The value is in what the harness does *between* the model and its tools:
 
 ```
         plain agent (baseline)               with the harness
@@ -26,17 +27,31 @@ through an ordinary API key. The value is in what the harness does *between* the
 | `agents/baseline.py` | The same model without that layer | The comparison |
 | `sim/`, `tasks/`, `eval/` | Tools that fail on purpose, tasks, ground-truth scoring | The evidence |
 
-**Same model, same tools, same limits** (dev split, `gemini-3.5-flash-lite`, 52 of 60 runs, see
+**Earlier measurement, before the switch to Nemotron** (dev split, `gemini-3.5-flash-lite`, 52 of 60 runs, see
 [`results/report.md`](results/report.md)): harness **26/26** completed vs baseline **18/26**; **0** false "DONE"
 claims vs **8**; **0** duplicate actions vs **3**; in no paired run did the baseline succeed where the harness
-failed. The cost is about 1.6× the tokens per successful task. Held-out results come after the harness is frozen.
+failed. The cost is about 1.6× the tokens per successful task. These numbers are not Nemotron results: the dev split
+is to be re-run on Nemotron 3 Ultra (`python -m eval.run --split dev`). Held-out results come after the harness is frozen.
+
+## The model: Nemotron 3 Ultra
+`agents/llm.py` (`NemotronClient`) is the only model client. It calls NVIDIA's OpenAI-compatible API
+(`https://integrate.api.nvidia.com/v1`) with the key from `NVIDIA_API_KEY`, and supports:
+- **Tool calling** in the OpenAI function format; the simulated tools are executed by `sim/env.py`, a separate layer.
+- **Structured output**: the harness's plan, constraint guard, completion check and re-plan pass a JSON Schema
+  (`response_format: json_schema`); replies are still parsed defensively.
+- **Reasoning**: `NEMOTRON_REASONING=none|medium|high` maps to Nemotron's `enable_thinking` / `medium_effort` chat
+  template switches. The reasoning trace is recorded (and shown in the monitor) but never sent back to the model.
+
+The harness never imports anything Nemotron-specific: it only calls `chat(messages, tools=None, schema=None)`, so its
+mechanisms can be evaluated on their own. Model ID, sampling, seed, reasoning effort and limits are identical for both
+modes; NVIDIA's API requires temperature in (0, 1], so the default is NVIDIA's recommended 1.0 / top_p 0.95 with seed 42.
 
 ## Setup (PowerShell)
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env      # then put your Gemini (or other OpenAI-compatible) key in .env
+Copy-Item .env.example .env      # then set NVIDIA_API_KEY (from build.nvidia.com)
 pytest
 ```
 
@@ -45,11 +60,22 @@ pytest
 python -m eval.run --split dev --seeds 0 1 2                # dev tasks, both modes
 python -m eval.run --split dev --tasks dev_01_timeout_booking --seeds 0
 python -m eval.report                                       # -> results/report.md, results/success_rate.png
-streamlit run dashboard/app.py                              # side-by-side demo
 
 # Final run only, after the harness is frozen (tag v1.0-harness-frozen):
 python -m eval.run --split heldout --seeds 0 1 2 --final
 ```
+## Web app: Harness
+```powershell
+python -m web.server            # -> http://127.0.0.1:8000 (or set PORT)
+```
+The Harness dashboard lets you connect OpenAI, Anthropic, Google Gemini, or an OpenAI-compatible provider; submit tasks to the existing simulator-backed agent; follow live execution events; and inspect checklists, usage, and run results. Provider keys are encrypted at rest and are never returned to the browser.
+
+Vercel serves the static frontend from `web/app`. The Python API (`python -m web.server`) must be hosted separately; configure the frontend with `?api=https://your-backend.example.com` to connect it. The API server uses in-memory live-run state and local encrypted key/run files, so deploy it on a persistent host and restrict access appropriately rather than exposing the development server directly.
+
+The original benchmark-results site can still be generated with `python -m web.export_site`.
+
+`tasks/demo/demo_event_management.json` is the showcase: book a hall within ₹50,000, invite three speakers, while the booking API times out after succeeding, the calendar write is silently lost, and a speaker changes availability after the first email.
+
 `eval.run` is resumable (finished rows are skipped) and alternates modes per task/seed.
 Raw CSVs and JSON traces under `results/` are committed.
 
@@ -119,7 +145,7 @@ The local file needs no account. **Langfuse (optional):** set `LANGFUSE_SECRET_K
 
 ## Development process and AI use
 - **Built with an AI coding agent.** Most of the code, tests and docs here were written by Claude Code (Anthropic's Claude, Opus model) in sessions the author directed. The author set the problem framing, the fairness rules, which providers and sponsor tools to use, and what got merged. Every AI-written commit carries a `Co-Authored-By: Claude …` trailer, so `git log` shows which commits were AI-assisted.
-- **Separate from the models under test.** The models the baseline and harness run on (Groq or Gemini, set in `.env`) are the subject of the evaluation, not development tools. Both modes use the same one.
+- **Separate from the model under test.** The model the baseline and harness run on (NVIDIA Nemotron 3 Ultra; earlier results used Gemini) is the subject of the evaluation, not a development tool. Both modes use the same one.
 - **How the work was done.** Small feature branches merged into `main`, one component per commit, each with its own test (`pytest`). Held-out tasks were committed before any harness code (tag `tasks-heldout-sealed`), and the baseline was tagged before work on the harness began (`v0.1-baseline`).
 - **What the AI did not decide.** Success comes only from `sim/scorer.py` and the final world state, never from an LLM judgment. Raw CSVs and per-run JSON traces are committed so anyone can recompute the numbers.
 

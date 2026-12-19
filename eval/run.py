@@ -54,23 +54,29 @@ def setup_tracing(path: Path):
 
 
 def load_tasks(split: str) -> list:
-    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path("tasks", split).glob("*.json"))]
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((Path(__file__).resolve().parents[1] / "tasks" / split).glob("*.json"))]
 
 
-def run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None = None) -> dict:
-    """One task x seed x mode inside a `run` span; its LLM and tool calls are child spans."""
+def run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None = None,
+            features=None, full=False, wrap=None) -> dict:
+    """One task x seed x mode inside a `run` span; its LLM and tool calls are child spans.
+    Returns the CSV row, or with full=True the whole trace record (row, messages, ledger, final state).
+    `features` switches harness mechanisms (None = all); `wrap(env, llm)` lets a caller observe the run."""
     with tracer.start_as_current_span("run", attributes={"task.id": task["id"], "run.split": split,
                                                          "run.seed": seed, "run.mode": mode}) as span:
-        row = _run_one(task, split, seed, mode, make_llm, cfg, trace_dir)
+        rec = _run_one(task, split, seed, mode, make_llm, cfg, trace_dir, features, wrap)
+        row = rec["row"]
         span.set_attributes({f"result.{k}": v for k, v in row.items() if k not in ("task_id", "split", "seed", "mode")})
-        return row
+        return rec if full else row
 
 
-def _run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None = None) -> dict:
-    env, llm = Env(task, seed), make_llm()
+def _run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir=None, features=None, wrap=None) -> dict:
+    env, llm = Env(task, seed, cfg.max_tool_calls if cfg else 0), make_llm()
+    if wrap:
+        wrap(env, llm)
     t0 = time.time()
     try:
-        out = AGENTS[mode](task, env, llm, cfg)
+        out = runner.run(task, env, llm, cfg, features=features) if mode == "harness" else AGENTS[mode](task, env, llm, cfg)
     except TRANSIENT:  # quota, network or 5xx: stop without writing a row, so a retry or resume re-runs it
         raise
     except Exception as e:  # other provider/API errors count as a failed run for that mode, never dropped
@@ -83,14 +89,16 @@ def _run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None
            "steps": llm.calls, "input_tokens": llm.input_tokens, "output_tokens": llm.output_tokens,
            "wall_time_s": wall,
            "failure_reason": "" if s["success"] else ";".join(filter(None, [out.get("reason")] + s["failures"]))}
+    w = env.world
+    rec = {"row": row, "claimed_success": out["claimed_success"], "score": s, "ledger": out.get("ledger"),
+           "faults_fired": env.faults.fired,
+           "final_state": {"bookings": w.bookings, "events": w.events, "sent": w.sent, "spent": w.spent},
+           "messages": out["messages"]}
     if trace_dir:
         trace_dir.mkdir(parents=True, exist_ok=True)
-        w = env.world
-        (trace_dir / f"{task['id']}__s{seed}__{mode}.json").write_text(json.dumps({
-            "row": row, "claimed_success": out["claimed_success"], "score": s, "ledger": out.get("ledger"),
-            "final_state": {"bookings": w.bookings, "events": w.events, "sent": w.sent, "spent": w.spent},
-            "messages": out["messages"]}, indent=1, default=str), encoding="utf-8")
-    return row
+        (trace_dir / f"{task['id']}__s{seed}__{mode}.json").write_text(
+            json.dumps(rec, indent=1, default=str), encoding="utf-8")
+    return rec
 
 
 def main(argv=None):

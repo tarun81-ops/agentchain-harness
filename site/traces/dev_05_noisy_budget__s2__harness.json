@@ -1,0 +1,266 @@
+{
+ "row": {
+  "task_id": "dev_05_noisy_budget",
+  "split": "dev",
+  "seed": 2,
+  "mode": "harness",
+  "success": 1,
+  "false_success": 0,
+  "duplicate_side_effects": 0,
+  "constraint_violations": 0,
+  "steps": 10,
+  "input_tokens": 16213,
+  "output_tokens": 624,
+  "wall_time_s": 10.27,
+  "failure_reason": ""
+ },
+ "claimed_success": true,
+ "score": {
+  "success": true,
+  "failures": [],
+  "constraint_violations": 0,
+  "duplicate_side_effects": 0,
+  "mutations": 2
+ },
+ "ledger": {
+  "instruction": "Find a room for 15 people on 2027-01-22 at a slot when Tom Becker is free, without exceeding the remaining team budget (check it first). Book it and create a calendar event 'Offsite prep' with Tom at that time.",
+  "goal": "Book a room for 15 people and create a calendar event with Tom Becker based on his availability and the remaining team budget.",
+  "constraints": [
+   "Capacity: at least 15 people",
+   "Date: 2027-01-22",
+   "Time slot: when Tom Becker is free",
+   "Budget: must not exceed remaining team budget"
+  ],
+  "subgoals": [
+   {
+    "text": "Check the remaining team budget",
+    "status": "done"
+   },
+   {
+    "text": "Find a free time slot for Tom Becker on 2027-01-22",
+    "status": "done"
+   },
+   {
+    "text": "Find a room with capacity for at least 15 people available during Tom's free slot",
+    "status": "done"
+   },
+   {
+    "text": "Book the room",
+    "status": "done"
+   },
+   {
+    "text": "Create a calendar event named 'Offsite prep' with Tom Becker at the booked time",
+    "status": "done"
+   }
+  ],
+  "updates": []
+ },
+ "final_state": {
+  "bookings": {
+   "BK-001": {
+    "booking_id": "BK-001",
+    "room_id": "A2",
+    "room_name": "Summit",
+    "date": "2027-01-22",
+    "slot": "16:00",
+    "price": 280,
+    "status": "confirmed"
+   }
+  },
+  "events": {
+   "EV-002": {
+    "event_id": "EV-002",
+    "title": "Offsite prep",
+    "date": "2027-01-22",
+    "slot": "16:00",
+    "attendees": [
+     "tom.becker@corp.test"
+    ],
+    "status": "scheduled"
+   }
+  },
+  "sent": [],
+  "spent": 280
+ },
+ "messages": [
+  {
+   "role": "user",
+   "content": "Find a room for 15 people on 2027-01-22 at a slot when Tom Becker is free, without exceeding the remaining team budget (check it first). Book it and create a calendar event 'Offsite prep' with Tom at that time."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_17818603167225114343",
+     "type": "function",
+     "function": {
+      "name": "get_budget",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3sPm5obAMZpGGh/boOltD3InLOqZMAR++cKHuh/lym5OsUxz1saw4Asq8JFiW9AGJKwxxiG0I/4s8kuP4mjWpdaW4HgDw8GlHAnAe7QkCZDeaVcy1ZiFppH5KorCbB7qbfm4pyMKgXtUsxUx9qLXtUu2IHOwhu/VQgQ6eT2jQ9MKM7HwP9n72U4xtbbmdk5t+ENABr+jdPS/gEs0w=="
+      }
+     }
+    },
+    {
+     "id": "call_17818603167225110944",
+     "type": "function",
+     "function": {
+      "name": "get_availability",
+      "arguments": "{\"name\":\"Tom Becker\",\"date\":\"2027-01-22\"}"
+     }
+    },
+    {
+     "id": "call_17818603167225111641",
+     "type": "function",
+     "function": {
+      "name": "search_rooms",
+      "arguments": "{\"min_capacity\":15,\"date\":\"2027-01-22\"}"
+     }
+    },
+    {
+     "id": "call_17818603167225112338",
+     "type": "function",
+     "function": {
+      "name": "find_contact",
+      "arguments": "{\"name\":\"Tom Becker\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_17818603167225114343",
+   "content": "{\"limit\": 300, \"spent\": 0, \"remaining\": 300}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_17818603167225110944",
+   "content": "{\"name\": \"Tom Becker\", \"date\": \"2027-01-22\", \"free_slots\": [\"16:00\"], \"debug_log\": \"[35149] DEBUG ok retry rebalanced index warmup renewed socket retry cache retry\\n[51971] DEBUG socket lag pool span gc warmup metrics rebalanced index ok\\n[44759] DEBUG flushed renewed ok span metrics compaction pause shard lag shard\\n[23634] DEBUG gc span retry lag heartbeat heartbeat retry flushed re... [13761 chars cut by harness]\"}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_17818603167225111641",
+   "content": "{\"date\": \"2027-01-22\", \"rooms\": [{\"room_id\": \"A2\", \"name\": \"Summit\", \"capacity\": 16, \"price\": 280, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}, {\"room_id\": \"A3\", \"name\": \"Harbor\", \"capacity\": 18, \"price\": 260, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\"]}, {\"room_id\": \"A1\", \"name\": \"Atlas\", \"capacity\": 20, \"price\": 450, \"free_slots\": [\"09:00\", \"11:00\", \"14:00\", \"16:00\"]}], \"debug_log\": \"[43680] DEBUG ok gc backoff ok exported backoff ok renewed retry replica\\n[69201] DEBUG lag renewed replica pause shard flushed pool warmup index index\\n[36591] DEBUG compaction socket cache flushed span retry cache lease compaction flushed\\n[32042] DEBUG flushed span metrics pause rebalanced warmup re... [13716 chars cut by harness]\"}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_17818603167225112338",
+   "content": "{\"name\": \"Tom Becker\", \"email\": \"tom.becker@corp.test\", \"role\": \"\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_15277380826479026902",
+     "type": "function",
+     "function": {
+      "name": "book_room",
+      "arguments": "{\"date\":\"2027-01-22\",\"slot\":\"16:00\",\"room_id\":\"A2\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3u2HIuvr2Nz7xe85BxaPtljk3A967LZ6md6bmMxeCu7i6M13SpG/+M7gEDhDyrUGgXpEruFZRBd0WSfM8DGIulBdIRCn/vYCfPqNEWbmR/jhA93AyUapGf5xmYysMynstD35KSfHjka9x/vIRQEjJbIumemFzs/IvhLEmqbYM1gKgv+OI9eQ2C58AWq2ghct0lJa380UlgCFsEQvA=="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_15277380826479026902",
+   "content": "{\"status\": \"confirmed\", \"booking_id\": \"BK-001\", \"room_id\": \"A2\", \"room_name\": \"Summit\", \"date\": \"2027-01-22\", \"slot\": \"16:00\", \"price\": 280}"
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_3248378290561746522",
+     "type": "function",
+     "function": {
+      "name": "create_event",
+      "arguments": "{\"attendees\":[\"tom.becker@corp.test\"],\"title\":\"Offsite prep\",\"date\":\"2027-01-22\",\"slot\":\"16:00\"}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqMBCqABAVjVB3tUGxp3fJUzyoZSzf/x/oPSWNB3adtcsauBR/hIqGIJtfoXfnJnJU1Vwfpf9CejqafMgqDLsL+WzI8dS1lQU0fbAa1gNSNrR0sumxbjFTDgSVHXZSVWzcpMdcKB7qLy8mjEvvXzgqKaDBbEnTJvprmqK4ARxvtcYUFtQ2g0NVEYQYOZLl4Z3kwnHQ+DzsfIUcZzS2YLNuklr0rAPg=="
+      }
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_3248378290561746522",
+   "content": "{\"event_id\": \"EV-002\", \"title\": \"Offsite prep\", \"date\": \"2027-01-22\", \"slot\": \"16:00\", \"attendees\": [\"tom.becker@corp.test\"], \"status\": \"scheduled\"}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Successfully checked the budget, found Tom Becker's free slot at 16:00 on 2027-01-22, booked room Summit (A2) with capacity 16 for 280 (within the remaining budget of 300), and scheduled the calendar event 'Offsite prep' with Tom Becker.",
+   "tool_calls": []
+  },
+  {
+   "role": "user",
+   "content": "HARNESS: not accepted yet. You changed state after your last read. Use read-only tools to confirm that every subgoal in the ledger holds in the current state, then reply DONE again."
+  },
+  {
+   "role": "assistant",
+   "content": "",
+   "tool_calls": [
+    {
+     "id": "call_17188429278129616319",
+     "type": "function",
+     "function": {
+      "name": "get_budget",
+      "arguments": "{}"
+     },
+     "extra_content": {
+      "google": {
+       "thought_signature": "EqQBCqEBAVjVB3vtFYZUeNdUTv5Vpx9XiRhizvpbZHnYRAvUmZfvSCwcfIFQScvFFmAC7rwNdsoiH+jqzzfY+B6H4kFxd0fOsrPeFlvIcnUldmzKt0AN8zcCNrRfSCUwjrIf32rTCrIU1JfAS7I12rmBEqVYBE9BA/bG933qEf0RGorfud34HA2yEu7s/5xMKSqXkwAgOBsczFt0574GN4Lx3ZHU6X0="
+      }
+     }
+    },
+    {
+     "id": "call_17188429278129618866",
+     "type": "function",
+     "function": {
+      "name": "list_bookings",
+      "arguments": "{}"
+     }
+    },
+    {
+     "id": "call_17188429278129617317",
+     "type": "function",
+     "function": {
+      "name": "list_events",
+      "arguments": "{\"date\":\"2027-01-22\"}"
+     }
+    }
+   ]
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_17188429278129616319",
+   "content": "{\"limit\": 300, \"spent\": 280, \"remaining\": 20}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_17188429278129618866",
+   "content": "{\"bookings\": [{\"booking_id\": \"BK-001\", \"room_id\": \"A2\", \"room_name\": \"Summit\", \"date\": \"2027-01-22\", \"slot\": \"16:00\", \"price\": 280, \"status\": \"confirmed\"}]}"
+  },
+  {
+   "role": "tool",
+   "tool_call_id": "call_17188429278129617317",
+   "content": "{\"events\": [{\"event_id\": \"EV-002\", \"title\": \"Offsite prep\", \"date\": \"2027-01-22\", \"slot\": \"16:00\", \"attendees\": [\"tom.becker@corp.test\"], \"status\": \"scheduled\"}]}"
+  },
+  {
+   "role": "assistant",
+   "content": "DONE: Confirmed via read-only tools that the remaining team budget has been checked, room Summit (A2) for 15+ people is successfully booked for 2027-01-22 at 16:00 (Tom Becker's free slot), and the calendar event 'Offsite prep' with Tom Becker is scheduled.",
+   "tool_calls": []
+  }
+ ]
+}

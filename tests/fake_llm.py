@@ -19,7 +19,7 @@ class FakeLLM:
         self.calls = self.input_tokens = self.output_tokens = 0
         self.seen = []
 
-    def chat(self, messages, tools=None):
+    def chat(self, messages, tools=None, schema=None):
         if self.calls >= self.max_steps:
             raise BudgetExceeded()
         self.calls += 1
