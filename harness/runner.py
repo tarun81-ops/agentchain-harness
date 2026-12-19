@@ -1,12 +1,12 @@
 """Wraps an agent policy (the baseline's system prompt + the shared model call) with:
-ledger pinning, journal/idempotency, verify-after-act, constraint guard, goal-change re-planning,
+ledger pinning, prompt-injection quarantine, journal/idempotency, verify-after-act, constraint guard, goal-change re-planning,
 output compaction, loop detection and an evidence-based completion check.
 Task-agnostic: it only knows tool names, which tools change state (tool metadata), and results."""
 import json
 
 from agents.baseline import SYSTEM, claims_done, parse_call
 from agents.llm import BudgetExceeded
-from harness import changes, completion, guards, verify
+from harness import changes, completion, guards, injection, verify
 from harness.journal import Journal
 from harness.ledger import Ledger, plan
 from harness.loops import WARN, LoopDetector
@@ -44,13 +44,17 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
     def recent(k=8):
         return "\n".join(f"{n} {_short(a, 200)} -> {_short(r, 900)}" for n, a, r in obs[-k:])
 
+    def call_env(name, args):
+        result, removed = injection.quarantine(env.call(name, args))
+        return {**result, "harness_security": injection.NOTE} if removed else result
+
     def execute(name, args):
         if args is None:
             return {"error": "arguments were not valid JSON"}
         s["t"] += 1
         if name not in writers:
             s["last_read"], s["unverified"] = s["t"], False
-            return env.call(name, args)
+            return call_env(name, args)
         prev = journal.last(Journal.key(name, args))
         if prev and prev["status"] == "ok":
             return {"harness": "skipped: this exact action already succeeded earlier, so it was not sent again.",
@@ -60,7 +64,7 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
         reason = guards.check(llm, ledger.get()["constraints"], journal.render(), recent(), name, args)
         if reason:
             return {"harness": f"blocked by constraint guard, not executed: {reason}"}
-        result = env.call(name, args)
+        result = call_env(name, args)
         status = verify.outcome(result)
         journal.record(name, args, status, compact(result))
         s["last_write"] = s["t"]
@@ -77,7 +81,7 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
     try:
         ledger.save(plan(llm, task["instruction"]), instruction=task["instruction"])
         while True:
-            system = SYSTEM + "\n\n" + ledger.render() + "\n" + journal.render()
+            system = SYSTEM + "\n" + injection.RULE + "\n\n" + ledger.render() + "\n" + journal.render()
             msg = llm.chat([{"role": "system", "content": system}] + messages, tools)
             messages.append(msg)
             if not msg["tool_calls"]:
