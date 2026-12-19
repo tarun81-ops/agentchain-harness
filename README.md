@@ -70,7 +70,9 @@ python -m web.server            # -> http://127.0.0.1:8000 (or set PORT)
 ```
 The Harness dashboard lets you connect OpenAI, Anthropic, Google Gemini, or an OpenAI-compatible provider; submit tasks to the existing simulator-backed agent; follow live execution events; and inspect checklists, usage, and run results. Provider keys are encrypted at rest and are never returned to the browser.
 
-Vercel serves the static frontend from `web/app`. The Python API (`python -m web.server`) must be hosted separately; configure the frontend with `?api=https://your-backend.example.com` to connect it. The API server uses in-memory live-run state and local encrypted key/run files, so deploy it on a persistent host and restrict access appropriately rather than exposing the development server directly.
+Deploy the dashboard as a static Vercel project with **Root Directory** set to `web/app` and **Framework Preset** set to **Other**. The Vercel config is in that directory, selects the static preset, and skips dependency installation and building because the frontend is plain HTML/CSS/JavaScript served as-is. Do not use the repository root as the Vercel Root Directory: it contains `requirements.txt` for the separate Python agent backend, which can cause Vercel to detect Python and fail while looking for an ASGI/WSGI entrypoint.
+
+The Python API (`python -m web.server`) must be hosted separately; configure the frontend with `?api=https://your-backend.example.com` to connect it. The API server uses in-memory live-run state and local encrypted key/run files, so deploy it on a persistent host and restrict access appropriately rather than exposing the development server directly.
 
 The original benchmark-results site can still be generated with `python -m web.export_site`.
 
