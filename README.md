@@ -72,6 +72,15 @@ constraint_violations, steps, input_tokens, output_tokens, wall_time_s, failure_
 - `duplicate_side_effects`: a state change that repeats one still in effect. That means a second active booking or event for the same date and slot, or a second email with the same recipient and subject.
 - `steps`: all LLM calls. The report also gives tokens per successful task.
 
+## Tracing (OpenTelemetry)
+`eval.run` writes every run as OpenTelemetry spans to `results/otel/<split>.jsonl`, one JSON span per line:
+- `run`: task, seed, mode, plus every metric from the CSV row (`result.*`).
+- `llm.chat`: one per model call, with model and token counts as OpenTelemetry GenAI attributes (`gen_ai.*`), plus the step number. Harness-internal calls (plan, guard, completion judge) show up here too.
+- `tool.<name>`: one per tool call, with args, result, error and status. Both modes go through the same `Env.call`, so their tool spans match.
+- `harness.*` events on the harness's `run` span, one per decision it took: `uncertain_outcome`, `verify_block`, `journal_skip`, `guard_block`, `injection_quarantined`, `goal_change`, `completion_rejected`, `loop_warn` and `loop_abort`.
+
+The local file needs no account. **Langfuse (optional):** set `LANGFUSE_SECRET_KEY` and `LANGFUSE_PROJECT_ID` in `.env` (and `LANGFUSE_HOST` if you're outside the EU region), and `eval.run` also sends the same spans to Langfuse over OTLP. Each run shows up as a trace, with LLM calls as generations that carry token usage. The upload is batched in the background, so it doesn't slow down or change a run.
+
 ## Honesty notes
 - **Held-out tasks** (`tasks/heldout/`, 8 tasks) were written by the same author as the dev tasks. They were committed after the simulator and baseline but *before any harness code*, and never opened afterwards. They reuse the same five tools with new entities, phrasings and fault combinations. A truly independent held-out set would be better: tasks written by someone else in the same JSON format can be dropped into `tasks/heldout/`.
 - The baseline puts the task in the first user message, the standard chat layout. Under the shared context cap, noise can push it out. The harness counters this by pinning the ledger. That is a design advantage of the harness, not a relaxed limit.
@@ -83,3 +92,5 @@ constraint_violations, steps, input_tokens, output_tokens, wall_time_s, failure_
 
 ## Milestones
 `v0.1-baseline` → `tasks-heldout-sealed` → `v1.0-harness-frozen` → `results-final`
+#   a g e n t c h a i n - h a r n e s s  
+ 
