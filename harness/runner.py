@@ -1,0 +1,113 @@
+"""Wraps an agent policy (the baseline's system prompt + the shared model call) with:
+ledger pinning, journal/idempotency, verify-after-act, constraint guard, goal-change re-planning,
+output compaction, loop detection and an evidence-based completion check.
+Task-agnostic: it only knows tool names, which tools change state (tool metadata), and results."""
+import json
+
+from agents.baseline import SYSTEM, claims_done, parse_call
+from agents.llm import BudgetExceeded
+from harness import changes, completion, guards, verify
+from harness.journal import Journal
+from harness.ledger import Ledger, plan
+from harness.loops import WARN, LoopDetector
+
+MAX_COMPLETION_REJECTIONS = 2
+MAX_NUDGES = 2
+LONG_STRING = 1000  # ponytail: fixed cut for long string fields; make it relative to the context cap if tools return long legit text
+
+
+def _short(x, n):
+    s = json.dumps(x, default=str)
+    return s if len(s) <= n else s[:n] + "..."
+
+
+def compact(x):
+    """Shorten very long string fields (log dumps etc.) so they don't flood the context."""
+    if isinstance(x, dict):
+        return {k: compact(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [compact(v) for v in x]
+    if isinstance(x, str) and len(x) > LONG_STRING:
+        return x[:300] + f"... [{len(x) - 300} chars cut by harness]"
+    return x
+
+
+def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
+    ledger = Ledger(db)
+    journal = Journal(ledger.conn)
+    loops = LoopDetector()
+    tools, writers = env.tool_schemas(), env.side_effecting
+    messages = [{"role": "user", "content": task["instruction"]}]
+    obs = []
+    s = {"t": 0, "last_read": -1, "last_write": -1, "unverified": False}
+
+    def recent(k=8):
+        return "\n".join(f"{n} {_short(a, 200)} -> {_short(r, 900)}" for n, a, r in obs[-k:])
+
+    def execute(name, args):
+        if args is None:
+            return {"error": "arguments were not valid JSON"}
+        s["t"] += 1
+        if name not in writers:
+            s["last_read"], s["unverified"] = s["t"], False
+            return env.call(name, args)
+        prev = journal.last(Journal.key(name, args))
+        if prev and prev["status"] == "ok":
+            return {"harness": "skipped: this exact action already succeeded earlier, so it was not sent again.",
+                    "previous_result": prev["result"]}
+        if s["unverified"]:
+            return {"harness": verify.BLOCK_NOTE}
+        reason = guards.check(llm, ledger.get()["constraints"], journal.render(), recent(), name, args)
+        if reason:
+            return {"harness": f"blocked by constraint guard, not executed: {reason}"}
+        result = env.call(name, args)
+        status = verify.outcome(result)
+        journal.record(name, args, status, compact(result))
+        s["last_write"] = s["t"]
+        loops.reset()
+        if status == "uncertain":
+            s["unverified"] = True
+            result = {**result, "harness": verify.VERIFY_NOTE}
+        return result
+
+    def finish(claimed, reason):
+        return {"claimed_success": claimed, "reason": reason, "messages": messages, "ledger": ledger.get()}
+
+    rejections = nudges = 0
+    try:
+        ledger.save(plan(llm, task["instruction"]), instruction=task["instruction"])
+        while True:
+            system = SYSTEM + "\n\n" + ledger.render() + "\n" + journal.render()
+            msg = llm.chat([{"role": "system", "content": system}] + messages, tools)
+            messages.append(msg)
+            if not msg["tool_calls"]:
+                if claims_done(msg["content"]):
+                    why = None if rejections >= MAX_COMPLETION_REJECTIONS else completion.check(
+                        llm, ledger, journal, recent(10), s["last_read"], s["last_write"])
+                    if why is None:
+                        return finish(True, "")
+                    rejections += 1
+                    messages.append({"role": "user", "content": why})
+                    continue
+                if msg["content"].strip().upper().startswith("FAILED") or nudges >= MAX_NUDGES:
+                    return finish(False, "agent_gave_up")
+                nudges += 1
+                messages.append({"role": "user", "content": "HARNESS: keep working with the tools, "
+                                 "or reply DONE: / FAILED: if you are finished."})
+                continue
+            for tc in msg["tool_calls"]:
+                name, args = parse_call(tc)
+                result = compact(execute(name, args))
+                obs.append((name, args, result))
+                notice = changes.find_notice(result)
+                if notice:
+                    changes.apply(llm, ledger, journal, notice)
+                    result = {**result, "harness_ledger": "The plan was updated for this change; see the task ledger."}
+                verdict = loops.observe(name, args) if args is not None else "ok"
+                if verdict == "warn":
+                    result = {**result, "harness_loop": WARN.format(n=loops.counts.most_common(1)[0][1])}
+                messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(result)})
+                if verdict == "abort":
+                    return finish(False, "loop_abort")
+    except BudgetExceeded:
+        return finish(False, "max_steps")
