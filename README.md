@@ -90,7 +90,11 @@ The local file needs no account. **Langfuse (optional):** set `LANGFUSE_SECRET_K
 - **Held-out exposure.** While checking the detector for false positives, the goal-change `notice` texts of the held-out tasks were printed once during development. The detector was not changed in response, and its false-positive check runs on dev tasks only.
 - Known ceiling: the journal blocks an *exact* repeat of a succeeded call even if the agent legitimately needs it again after undoing it (e.g. cancel, then re-book the identical room and slot).
 
+## Development process and AI use
+- **Built with an AI coding agent.** Most of the code, tests and docs here were written by Claude Code (Anthropic's Claude, Opus model) in sessions the author directed. The author set the problem framing, the fairness rules, which providers and sponsor tools to use, and what got merged. Every AI-written commit carries a `Co-Authored-By: Claude …` trailer, so `git log` shows which commits were AI-assisted.
+- **Separate from the models under test.** The models the baseline and harness run on (Groq or Gemini, set in `.env`) are the subject of the evaluation, not development tools. Both modes use the same one.
+- **How the work was done.** Small feature branches merged into `main`, one component per commit, each with its own test (`pytest`). Held-out tasks were committed before any harness code (tag `tasks-heldout-sealed`), and the baseline was tagged before work on the harness began (`v0.1-baseline`).
+- **What the AI did not decide.** Success comes only from `sim/scorer.py` and the final world state, never from an LLM judgment. Raw CSVs and per-run JSON traces are committed so anyone can recompute the numbers.
+
 ## Milestones
-`v0.1-baseline` → `tasks-heldout-sealed` → `v1.0-harness-frozen` → `results-final`
-#   a g e n t c h a i n - h a r n e s s  
- 
+`v0.1-baseline` → `tasks-heldout-sealed` → `v1.0-harness-frozen` → `results-final` (the last two are tagged when the harness is frozen and the held-out run is done)
