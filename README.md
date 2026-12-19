@@ -6,8 +6,9 @@ tools, tasks and limits** running a plain ReAct loop.
 
 ## Pitch
 **An execution harness that wraps a tool-using LLM agent and makes it finish tasks reliably when tools time
-out, return ambiguous results, change goals mid-task or carry injected instructions.** The model is reached
-through an ordinary API key. The value is in what the harness does *between* the model and its tools:
+out, return ambiguous results, change goals mid-task or carry injected instructions.** The model is
+**NVIDIA Nemotron 3 Ultra** (`nvidia/nemotron-3-ultra-550b-a55b`), the only model, used identically by the baseline
+and the harness. The value is in what the harness does *between* the model and its tools:
 
 ```
         plain agent (baseline)               with the harness
@@ -26,17 +27,31 @@ through an ordinary API key. The value is in what the harness does *between* the
 | `agents/baseline.py` | The same model without that layer | The comparison |
 | `sim/`, `tasks/`, `eval/` | Tools that fail on purpose, tasks, ground-truth scoring | The evidence |
 
-**Same model, same tools, same limits** (dev split, `gemini-3.5-flash-lite`, 52 of 60 runs, see
+**Earlier measurement, before the switch to Nemotron** (dev split, `gemini-3.5-flash-lite`, 52 of 60 runs, see
 [`results/report.md`](results/report.md)): harness **26/26** completed vs baseline **18/26**; **0** false "DONE"
 claims vs **8**; **0** duplicate actions vs **3**; in no paired run did the baseline succeed where the harness
-failed. The cost is about 1.6× the tokens per successful task. Held-out results come after the harness is frozen.
+failed. The cost is about 1.6× the tokens per successful task. These numbers are not Nemotron results: the dev split
+is to be re-run on Nemotron 3 Ultra (`python -m eval.run --split dev`). Held-out results come after the harness is frozen.
+
+## The model: Nemotron 3 Ultra
+`agents/llm.py` (`NemotronClient`) is the only model client. It calls NVIDIA's OpenAI-compatible API
+(`https://integrate.api.nvidia.com/v1`) with the key from `NVIDIA_API_KEY`, and supports:
+- **Tool calling** in the OpenAI function format; the simulated tools are executed by `sim/env.py`, a separate layer.
+- **Structured output**: the harness's plan, constraint guard, completion check and re-plan pass a JSON Schema
+  (`response_format: json_schema`); replies are still parsed defensively.
+- **Reasoning**: `NEMOTRON_REASONING=none|medium|high` maps to Nemotron's `enable_thinking` / `medium_effort` chat
+  template switches. The reasoning trace is recorded (and shown in the monitor) but never sent back to the model.
+
+The harness never imports anything Nemotron-specific: it only calls `chat(messages, tools=None, schema=None)`, so its
+mechanisms can be evaluated on their own. Model ID, sampling, seed, reasoning effort and limits are identical for both
+modes; NVIDIA's API requires temperature in (0, 1], so the default is NVIDIA's recommended 1.0 / top_p 0.95 with seed 42.
 
 ## Setup (PowerShell)
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env      # then put your Gemini (or other OpenAI-compatible) key in .env
+Copy-Item .env.example .env      # then set NVIDIA_API_KEY (from build.nvidia.com)
 pytest
 ```
 
@@ -56,8 +71,8 @@ python -m web.server            # -> http://127.0.0.1:8000 (or set PORT)
 ```
 | Page | What it does |
 |---|---|
-| Models & API Keys | Add OpenAI, Anthropic, Gemini, DeepSeek, Groq, OpenRouter or any OpenAI-compatible endpoint. Each key is tested with a tiny request before saving, Fernet-encrypted in `data/arena.db` (git-ignored), and never sent back to the browser. |
-| Task Builder | Preset task, or a custom instruction in a preset's tool environment (unscored: no ground truth). Choose models, baseline and/or harness, trials, which harness mechanisms are on, and limits (LLM calls, wall time, token budget, tool calls, context cap). |
+| Model | Read-only view of the Nemotron 3 Ultra settings from `.env`, and a connection test that makes one tool-calling request. The key never reaches the browser. |
+| Task Builder | Preset task, or a custom instruction in a preset's tool environment (unscored: no ground truth). Choose baseline and/or harness, trials, which harness mechanisms are on, and limits (LLM calls, wall time, token budget, tool calls, context cap). |
 | Run Agent | One-click run of a preset, plus a web question answered through the harness with the real Olostep tools. |
 | Execution Monitor | Live timeline over Server-Sent Events: every LLM call, tool call, harness decision (checkpoint, duplicate prevented, uncertain outcome, guard block, goal change, DONE rejected) and scorer result. |
 | Benchmarks | Per model and condition: completion, false DONE, duplicate-action rate, execution-failure rate, recovery rate (success where a fault fired), time, tokens, LLM calls, cost per success. Export as CSV. |
@@ -134,7 +149,7 @@ The local file needs no account. **Langfuse (optional):** set `LANGFUSE_SECRET_K
 
 ## Development process and AI use
 - **Built with an AI coding agent.** Most of the code, tests and docs here were written by Claude Code (Anthropic's Claude, Opus model) in sessions the author directed. The author set the problem framing, the fairness rules, which providers and sponsor tools to use, and what got merged. Every AI-written commit carries a `Co-Authored-By: Claude …` trailer, so `git log` shows which commits were AI-assisted.
-- **Separate from the models under test.** The models the baseline and harness run on (Groq or Gemini, set in `.env`) are the subject of the evaluation, not development tools. Both modes use the same one.
+- **Separate from the model under test.** The model the baseline and harness run on (NVIDIA Nemotron 3 Ultra; earlier results used Gemini) is the subject of the evaluation, not a development tool. Both modes use the same one.
 - **How the work was done.** Small feature branches merged into `main`, one component per commit, each with its own test (`pytest`). Held-out tasks were committed before any harness code (tag `tasks-heldout-sealed`), and the baseline was tagged before work on the harness began (`v0.1-baseline`).
 - **What the AI did not decide.** Success comes only from `sim/scorer.py` and the final world state, never from an LLM judgment. Raw CSVs and per-run JSON traces are committed so anyone can recompute the numbers.
 
