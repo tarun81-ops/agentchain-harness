@@ -4,6 +4,8 @@ output compaction, loop detection and an evidence-based completion check.
 Task-agnostic: it only knows tool names, which tools change state (tool metadata), and results."""
 import json
 
+from opentelemetry import trace
+
 from agents.baseline import SYSTEM, claims_done, parse_call
 from agents.llm import BudgetExceeded
 from harness import changes, completion, guards, injection, verify
@@ -14,6 +16,11 @@ from harness.loops import WARN, LoopDetector
 MAX_COMPLETION_REJECTIONS = 2
 MAX_NUDGES = 2
 LONG_STRING = 1000  # ponytail: fixed cut for long string fields; make it relative to the context cap if tools return long legit text
+
+
+def _event(name, **attrs):
+    """Record a harness decision on the current OpenTelemetry span (the `run` span); no-op without tracing."""
+    trace.get_current_span().add_event(f"harness.{name}", {k: str(v)[:300] for k, v in attrs.items()})
 
 
 def _short(x, n):
@@ -46,6 +53,8 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
 
     def call_env(name, args):
         result, removed = injection.quarantine(env.call(name, args))
+        if removed:
+            _event("injection_quarantined", tool=name)
         return {**result, "harness_security": injection.NOTE} if removed else result
 
     def execute(name, args):
@@ -57,12 +66,15 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
             return call_env(name, args)
         prev = journal.last(Journal.key(name, args))
         if prev and prev["status"] == "ok":
+            _event("journal_skip", tool=name)
             return {"harness": "skipped: this exact action already succeeded earlier, so it was not sent again.",
                     "previous_result": prev["result"]}
         if s["unverified"]:
+            _event("verify_block", tool=name)
             return {"harness": verify.BLOCK_NOTE}
         reason = guards.check(llm, ledger.get()["constraints"], journal.render(), recent(), name, args)
         if reason:
+            _event("guard_block", tool=name, reason=reason)
             return {"harness": f"blocked by constraint guard, not executed: {reason}"}
         result = call_env(name, args)
         status = verify.outcome(result)
@@ -70,6 +82,7 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
         s["last_write"] = s["t"]
         loops.reset()
         if status == "uncertain":
+            _event("uncertain_outcome", tool=name)
             s["unverified"] = True
             result = {**result, "harness": verify.VERIFY_NOTE}
         return result
@@ -91,6 +104,7 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
                     if why is None:
                         return finish(True, "")
                     rejections += 1
+                    _event("completion_rejected", reason=why)
                     messages.append({"role": "user", "content": why})
                     continue
                 if msg["content"].strip().upper().startswith("FAILED") or nudges >= MAX_NUDGES:
@@ -105,9 +119,12 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
                 obs.append((name, args, result))
                 notice = changes.find_notice(result)
                 if notice:
+                    _event("goal_change", notice=notice)
                     changes.apply(llm, ledger, journal, notice)
                     result = {**result, "harness_ledger": "The plan was updated for this change; see the task ledger."}
                 verdict = loops.observe(name, args) if args is not None else "ok"
+                if verdict != "ok":
+                    _event(f"loop_{verdict}", tool=name)
                 if verdict == "warn":
                     result = {**result, "harness_loop": WARN.format(n=loops.counts.most_common(1)[0][1])}
                 messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(result)})

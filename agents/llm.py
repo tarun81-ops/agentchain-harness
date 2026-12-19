@@ -2,7 +2,11 @@
 seed, per-call max_tokens, context cap and step budget."""
 import json
 
+from opentelemetry import trace
+
 import config
+
+tracer = trace.get_tracer(__name__)
 
 
 class BudgetExceeded(Exception):
@@ -55,11 +59,17 @@ class LLM:
             kw["seed"] = self.cfg.seed
         if tools:
             kw["tools"] = tools
-        resp = self.client.chat.completions.create(**kw)
-        if resp.usage:
-            self.input_tokens += resp.usage.prompt_tokens or 0
-            self.output_tokens += resp.usage.completion_tokens or 0
-        m = resp.choices[0].message
+        with tracer.start_as_current_span("llm.chat") as span:
+            resp = self.client.chat.completions.create(**kw)
+            u = resp.usage
+            self.input_tokens += (u and u.prompt_tokens) or 0
+            self.output_tokens += (u and u.completion_tokens) or 0
+            m = resp.choices[0].message
+            # gen_ai.* are the OpenTelemetry GenAI names; Langfuse reads them as a generation with token usage
+            span.set_attributes({"langfuse.observation.type": "generation", "gen_ai.request.model": self.cfg.model,
+                                 "gen_ai.usage.input_tokens": (u and u.prompt_tokens) or 0,
+                                 "gen_ai.usage.output_tokens": (u and u.completion_tokens) or 0,
+                                 "llm.step": self.calls, "llm.tool_calls": len(m.tool_calls or [])})
         return {"role": "assistant", "content": m.content or "",
                 "tool_calls": [{"id": tc.id, "type": "function",
                                 "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"},

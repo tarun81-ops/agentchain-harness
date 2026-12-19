@@ -31,6 +31,38 @@ def test_rate_limit_aborts_instead_of_recording_a_failure():
         run_one(load_tasks("dev")[0], "dev", 0, "baseline", lambda: FakeLLM(quota))
 
 
+def test_langfuse_exporter_posts_spans_with_auth_headers(tmp_path, monkeypatch):
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    from eval.run import setup_tracing
+    got = []
+
+    class Langfuse(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            got.append((self.path, {k.lower(): v for k, v in self.headers.items()}))  # header names are case-insensitive
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), Langfuse)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("LANGFUSE_SECRET_KEY", "sk-lf-test")
+    monkeypatch.setenv("LANGFUSE_PROJECT_ID", "proj-1")
+    monkeypatch.setenv("LANGFUSE_HOST", f"http://127.0.0.1:{srv.server_port}")
+    monkeypatch.setattr("eval.run.trace.set_tracer_provider", lambda p: None)  # the global can be set once per process
+    provider = setup_tracing(tmp_path / "otel.jsonl")
+    provider.get_tracer("t").start_span("run").end()
+    provider.shutdown()  # flushes the batch, then stops the exporter
+    srv.shutdown()
+    path, headers = got[0]
+    assert path == "/api/public/otel/v1/traces"
+    assert headers["authorization"] == "Bearer sk-lf-test" and headers["langfuse-project-id"] == "proj-1"
+    assert (tmp_path / "otel.jsonl").read_text()  # the local file still gets the span
+
+
 def test_heldout_requires_final_flag():
     import pytest
     with pytest.raises(SystemExit):

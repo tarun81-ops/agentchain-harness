@@ -1,7 +1,13 @@
 """One task instance: world + tools + faults. Agents only ever touch `call`."""
+import json
+
+from opentelemetry import trace
+
 from sim.faults import Faults
 from sim.tools import REGISTRY
 from sim.world import World
+
+tracer = trace.get_tracer(__name__)
 
 
 class Env:
@@ -25,6 +31,15 @@ class Env:
         return {name for name, t in self.tools.items() if t["side_effect"]}
 
     def call(self, name: str, args: dict) -> dict:
+        with tracer.start_as_current_span(f"tool.{name}") as span:
+            result = self._call(name, args)
+            span.set_attributes({"tool.name": name, "tool.side_effect": name in self.side_effecting,
+                                 "tool.error": "error" in result, "tool.status": str(result.get("status", "")),
+                                 "tool.args": json.dumps(args, default=str)[:500],
+                                 "tool.result": json.dumps(result, default=str)[:500]})
+            return result
+
+    def _call(self, name: str, args: dict) -> dict:
         self.world.tick()
         if name not in self.tools:
             return {"error": f"unknown tool {name!r}"}

@@ -45,6 +45,26 @@ def test_baseline_duplicates_under_naive_policy():
     assert out["claimed_success"] and not s["success"] and s["duplicate_side_effects"] == 1
 
 
+def test_tracing_spans_for_both_modes():
+    from opentelemetry import trace
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+    from eval.run import run_one
+    mem = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(mem))
+    trace.set_tracer_provider(provider)
+    for mode in ("baseline", "harness"):
+        run_one({**T, "id": "t"}, "dev", 0, mode, lambda: FakeLLM(responder()))
+    spans = mem.get_finished_spans()
+    runs = [s for s in spans if s.name == "run"]
+    assert [s.attributes["run.mode"] for s in runs] == ["baseline", "harness"]
+    assert any(s.name == "tool.book_room" and s.attributes["tool.error"] for s in spans)  # the timeout
+    assert {"harness.uncertain_outcome", "harness.verify_block"} <= {e.name for e in runs[1].events}
+    assert not runs[0].events  # the baseline makes no harness decisions
+
+
 def test_harness_blocks_duplicate_and_demands_readback():
     env = Env(T, 0)
     llm = FakeLLM(responder())
