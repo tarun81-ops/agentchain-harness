@@ -11,6 +11,8 @@ import json
 import time
 from pathlib import Path
 
+from openai import RateLimitError
+
 import config
 from agents import baseline
 from agents.llm import LLM
@@ -32,7 +34,9 @@ def run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None 
     t0 = time.time()
     try:
         out = AGENTS[mode](task, env, llm, cfg)
-    except Exception as e:  # provider/API errors count as a failed run for that mode, never dropped
+    except RateLimitError:  # quota ran out: stop without writing a row, so a resume re-runs it for both modes
+        raise
+    except Exception as e:  # other provider/API errors count as a failed run for that mode, never dropped
         out = {"claimed_success": False, "reason": f"error: {type(e).__name__}: {e}"[:300], "messages": []}
     wall = round(time.time() - t0, 2)
     s = score(env)
@@ -80,7 +84,15 @@ def main(argv=None):
                 for mode in a.modes:
                     if (task["id"], str(seed), mode) in done:
                         continue
-                    row = run_one(task, a.split, seed, mode, lambda: LLM(cfg), cfg, Path("results", "traces", a.split))
+                    for attempt in range(4):  # a per-minute quota clears in ~60s; a daily one fails all 4 and stops the run
+                        try:
+                            row = run_one(task, a.split, seed, mode, lambda: LLM(cfg), cfg, Path("results", "traces", a.split))
+                            break
+                        except RateLimitError:
+                            if attempt == 3:
+                                raise
+                            print(f"rate limited, retrying {task['id']} s{seed} {mode} in 65s", flush=True)
+                            time.sleep(65)
                     w.writerow(row)
                     f.flush()
                     print(f"{row['task_id']:<36} s{seed} {mode:<8} success={row['success']} "

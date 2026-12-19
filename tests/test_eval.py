@@ -20,6 +20,17 @@ def test_provider_error_is_a_failed_run_not_a_crash():
     assert row["success"] == 0 and "rate limited" in row["failure_reason"]
 
 
+def test_rate_limit_aborts_instead_of_recording_a_failure():
+    import httpx
+    import pytest
+    from openai import RateLimitError
+
+    def quota(m, t):
+        raise RateLimitError("429", response=httpx.Response(429, request=httpx.Request("POST", "http://x")), body=None)
+    with pytest.raises(RateLimitError):
+        run_one(load_tasks("dev")[0], "dev", 0, "baseline", lambda: FakeLLM(quota))
+
+
 def test_heldout_requires_final_flag():
     import pytest
     with pytest.raises(SystemExit):

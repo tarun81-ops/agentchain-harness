@@ -62,5 +62,7 @@ class LLM:
         m = resp.choices[0].message
         return {"role": "assistant", "content": m.content or "",
                 "tool_calls": [{"id": tc.id, "type": "function",
-                                "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"}}
+                                "function": {"name": tc.function.name, "arguments": tc.function.arguments or "{}"},
+                                # Gemini 3 needs its thought_signature sent back on the next turn, or it returns 400
+                                **({"extra_content": x} if (x := (tc.model_extra or {}).get("extra_content")) else {})}
                                for tc in (m.tool_calls or [])]}

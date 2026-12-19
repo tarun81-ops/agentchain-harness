@@ -19,11 +19,11 @@ class Config:
 
 def load() -> Config:
     load_dotenv()
-    seed = os.getenv("LLM_SEED", "7")
+    seed = os.getenv("LLM_SEED", "")  # empty = not sent; Gemini rejects the seed parameter
     return Config(
         api_key=os.getenv("LLM_API_KEY"),
-        base_url=os.getenv("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
-        model=os.getenv("LLM_MODEL", "llama-3.3-70b-versatile"),
+        base_url=os.getenv("LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai/"),
+        model=os.getenv("LLM_MODEL", "gemini-3.5-flash-lite"),
         temperature=float(os.getenv("LLM_TEMPERATURE", "0")),
         seed=int(seed) if seed else None,
         max_steps=int(os.getenv("MAX_STEPS", "30")),
