@@ -92,7 +92,7 @@ export function offlineBanner() {
     icon("alert", 14),
     h("div", {}, "Backend not connected. Start it with ", h("code", { text: "python -m web.server" }),
       " and open ", h("code", { text: "http://127.0.0.1:8000" }),
-      ", or add ", h("code", { text: "?api=<backend-url>" }), " to this page's address."));
+      ", or add ", h("code", { text: "?api=<backend-url>&token=<access-token>" }), " to this page's address."));
 }
 
 export function modal(title, body, foot) {

@@ -1,0 +1,25 @@
+# Render blueprint for the Harness API (python -m web.server). Dashboard: New > Blueprint > pick this repo.
+# The frontend stays on Vercel; open it with ?api=<this service's URL>&token=<HARNESS_TOKEN> once.
+services:
+  - type: web
+    name: agentchain-harness-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m web.server   # listens on Render's $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.4"
+      - key: HOST
+        value: 0.0.0.0
+      - key: HARNESS_TOKEN          # random value made by Render; copy it from the service's Environment tab
+        generateValue: true
+      - key: HARNESS_ALLOWED_ORIGINS
+        value: https://agentchain-harness-web-git-main-tarunverma0119-6342.vercel.app
+      - key: NVIDIA_API_KEY         # entered in the dashboard, never committed
+        sync: false
+      - key: OLOSTEP_API_KEY
+        sync: false
+      - key: OLOSTEP_MODE
+        value: record
