@@ -1,11 +1,9 @@
-"""Agent Arena web app on NVIDIA Nemotron 3 Ultra: runs, live monitor, benchmarks.   python -m web.server   ->  http://127.0.0.1:8000
+"""Harness web app API on NVIDIA Nemotron 3 Ultra: tasks, live events, benchmark results.   python -m web.server   ->  http://127.0.0.1:8000
 Binds to 127.0.0.1 only: it starts paid model calls. The API key stays in .env and is never sent to the browser."""
-import dataclasses
 import itertools
 import json
 import os
 import sys
-import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -16,12 +14,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import config  # noqa: E402
-from agents.llm import LLM  # noqa: E402
 from eval.report import paired, summarize  # noqa: E402
+from eval.run import load_tasks  # noqa: E402
 from harness import runner  # noqa: E402
-from sim.env import Env  # noqa: E402
 from sim.tools import REGISTRY  # noqa: E402
-from web import arena as arena_mod  # noqa: E402
 from web import harness_app  # noqa: E402
 
 TRACES = ROOT / "results" / "traces"
@@ -29,15 +25,7 @@ APP_DIR = ROOT / "web" / "app"
 MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
         ".js": "text/javascript; charset=utf-8", ".json": "application/json",
         ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
-_arena = None
 _harness = None
-
-
-def arena() -> arena_mod.Arena:
-    global _arena
-    if _arena is None:
-        _arena = arena_mod.Arena()
-    return _arena
 
 
 def harness() -> harness_app.TaskService:
@@ -80,26 +68,12 @@ def trace(q: dict) -> dict:
 
 def tasks() -> list:
     out = []
-    for t in arena_mod.TASKS.values():
+    for t in load_tasks("dev") + load_tasks("demo"):  # never the sealed held-out split
         tools = sorted(n for n, x in REGISTRY.items() if x["group"] is None or x["group"] in t.get("tools", []))
         out.append({"id": t["id"], "instruction": t["instruction"], "tools": tools,
                     "faults": [f["type"] + " on " + f["tool"] for f in t.get("faults", [])],
                     "constraints": t.get("constraints", {})})
     return out
-
-
-def test_model() -> dict:
-    """One tiny Nemotron call: proves the key, endpoint and model work, and that tool calling parses."""
-    cfg = config.load()
-    if not cfg.api_key:
-        raise ValueError("NVIDIA_API_KEY is not set in .env")
-    llm = LLM(dataclasses.replace(cfg, max_tokens=1024))
-    t0 = time.time()
-    m = llm.chat([{"role": "user", "content": "Call the ping tool with ok=true."}],
-                 [{"type": "function", "function": {"name": "ping", "description": "connectivity check",
-                   "parameters": {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}}}])
-    return {"status": "ok", "tool_call": bool(m["tool_calls"]), "seconds": round(time.time() - t0, 1),
-            "tokens": llm.input_tokens + llm.output_tokens}
 
 
 def meta() -> dict:
@@ -113,36 +87,6 @@ def meta() -> dict:
                        "max_tool_calls": c.max_tool_calls, "max_context_tokens": c.max_context_tokens}}
 
 
-class WebEnv(Env):
-    """Only the live web tools: a free-form question has no rooms, calendar or inbox."""
-    @property
-    def tools(self) -> dict:
-        return {n: t for n, t in super().tools.items() if t["group"] == "web"}
-
-
-SEARCH_PROMPT = ("Answer the question below using the web tools (web_answer, web_scrape). Name the sources "
-                 "you relied on. When you are finished, reply 'DONE: ' followed by the full answer.\n\nQuestion: {q}")
-
-
-def ask(body: dict) -> dict:
-    q = str(body.get("query", "")).strip()
-    if not q or len(q) > 500:
-        raise ValueError("query must be 1-500 characters")
-    cfg = config.load()
-    if not cfg.api_key:
-        raise ValueError("NVIDIA_API_KEY is not set in .env")
-    task = {"id": "search", "tools": ["web"], "world": {}, "faults": [], "postconditions": [],
-            "instruction": SEARCH_PROMPT.format(q=q)}
-    llm = LLM(cfg)
-    out = runner.run(task, WebEnv(task, 0), llm, cfg)
-    final = next((m["content"] for m in reversed(out["messages"])
-                  if m["role"] == "assistant" and m.get("content")), "")
-    answer = final.split(":", 1)[1].strip() if final.strip().upper().startswith(("DONE", "FAILED")) else final
-    return {"answer": answer, "claimed_success": out["claimed_success"], "reason": out["reason"],
-            "steps": llm.calls, "tokens": llm.input_tokens + llm.output_tokens,
-            "messages": out["messages"], "ledger": out["ledger"]}
-
-
 class Handler(BaseHTTPRequestHandler):
     def send(self, code: int, body: bytes, ctype="application/json"):
         self.send_response(code)
@@ -153,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def log_message(self, fmt, *args):  # keep the console readable; SSE requests would flood it
-        if "/api/events" not in self.path and "/api/task/events" not in self.path:
+        if "/api/task/events" not in self.path:
             super().log_message(fmt, *args)
 
     def handle_api(self, fn, *args):
@@ -184,9 +128,6 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass  # browser closed the tab
 
-    def events(self, rid: str, start: int):
-        return self._stream(arena().stream, rid, start)
-
     def task_events(self, rid: str, start: int):
         return self._stream(harness().stream, rid, start)
 
@@ -198,34 +139,17 @@ class Handler(BaseHTTPRequestHandler):
             "/api/runs": runs,
             "/api/tasks": tasks,
             "/api/meta": meta,
-            "/api/history": lambda: arena().history(),
-            "/api/run": lambda: arena().get(q.get("id", "")),
             "/api/trace": lambda: trace(parse_qs(u.query)),
             "/api/keys": lambda: harness().list_keys(),
             "/api/tasks/recent": lambda: harness().history(),
             "/api/task": lambda: harness().get(q.get("id", "")),
         }
-        if u.path == "/api/events":
-            return self.events(q.get("id", ""), int(q.get("from") or 0))
         if u.path == "/api/task/events":
             return self.task_events(q.get("id", ""), int(q.get("from") or 0))
-        if u.path == "/api/export":
-            try:
-                body = arena().csv(q.get("id", "")).encode()
-            except KeyError as e:
-                return self.send(404, json.dumps({"error": str(e)}).encode())
-            self.send_response(200)
-            self.send_header("Content-Type", "text/csv; charset=utf-8")
-            self.send_header("Content-Disposition", f'attachment; filename="arena-{q["id"]}.csv"')
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            return self.wfile.write(body)
         if u.path in routes:
             return self.handle_api(routes[u.path])
         if u.path in ("/", "/index.html", "/app", "/app/"):
             return self.send(200, (APP_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
-        if u.path in ("/arena", "/arena/"):
-            return self.send(200, (ROOT / "web" / "index.html").read_bytes(), "text/html; charset=utf-8")
         if u.path.startswith("/app/") or u.path.startswith("/js/") or u.path in ("/styles.css", "/config.js"):
             asset = u.path[len("/app/"):] if u.path.startswith("/app/") else u.path.lstrip("/")
             target = (APP_DIR / asset).resolve()
@@ -235,10 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, b'{"error": "not found"}')
 
     def do_POST(self):
-        fn = {"/api/ask": ask, "/api/runs/start": lambda b: arena().start(b),
-              "/api/runs/cancel": lambda b: arena().cancel(b),
-              "/api/model/test": lambda b: test_model(),
-              "/api/keys": lambda b: harness().save_key(b),
+        fn = {"/api/keys": lambda b: harness().save_key(b),
               "/api/keys/test": lambda b: harness().test_key(b),
               "/api/keys/remove": lambda b: harness().remove_key(b),
               "/api/tasks/start": lambda b: harness().start(b),
