@@ -12,7 +12,7 @@ import os
 import time
 from pathlib import Path
 
-from openai import RateLimitError
+from openai import APIConnectionError, InternalServerError, RateLimitError
 from opentelemetry import trace
 
 import config
@@ -26,6 +26,8 @@ FIELDS = ["task_id", "split", "seed", "mode", "success", "false_success", "dupli
           "constraint_violations", "steps", "input_tokens", "output_tokens", "wall_time_s", "failure_reason"]
 AGENTS = {"baseline": baseline.run, "harness": runner.run}
 tracer = trace.get_tracer(__name__)
+# Provider-side trouble, not the agent's: no row is written and the run is retried (timeouts subclass APIConnectionError)
+TRANSIENT = (RateLimitError, APIConnectionError, InternalServerError)
 
 
 def setup_tracing(path: Path):
@@ -69,7 +71,7 @@ def _run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None
     t0 = time.time()
     try:
         out = AGENTS[mode](task, env, llm, cfg)
-    except RateLimitError:  # quota ran out: stop without writing a row, so a resume re-runs it for both modes
+    except TRANSIENT:  # quota, network or 5xx: stop without writing a row, so a retry or resume re-runs it
         raise
     except Exception as e:  # other provider/API errors count as a failed run for that mode, never dropped
         out = {"claimed_success": False, "reason": f"error: {type(e).__name__}: {e}"[:300], "messages": []}
@@ -124,10 +126,10 @@ def main(argv=None):
                         try:
                             row = run_one(task, a.split, seed, mode, lambda: LLM(cfg), cfg, Path("results", "traces", a.split))
                             break
-                        except RateLimitError:
+                        except TRANSIENT as e:
                             if attempt == 3:
                                 raise
-                            print(f"rate limited, retrying {task['id']} s{seed} {mode} in 65s", flush=True)
+                            print(f"{type(e).__name__}, retrying {task['id']} s{seed} {mode} in 65s", flush=True)
                             time.sleep(65)
                     w.writerow(row)
                     f.flush()
