@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness vs baseline</title>
+<style>
+  :root { --fg:#111827; --muted:#6b7280; --line:#e5e7eb; --soft:#f7f7f8; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.5 Inter, system-ui, sans-serif; color:var(--fg); background:#fff; }
+  main { max-width:1200px; margin:0 auto; padding:24px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:15px; margin:24px 0 8px; }
+  .muted { color:var(--muted); font-size:13px; }
+  nav { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:20px 0; }
+  nav button { border:0; background:none; padding:8px 14px; font:inherit; cursor:pointer; border-bottom:2px solid transparent; color:var(--muted); }
+  nav button[aria-selected=true] { color:var(--fg); border-color:var(--fg); font-weight:600; }
+  section[hidden] { display:none; }
+  .cards { display:flex; flex-wrap:wrap; gap:12px; }
+  .card { border:1px solid var(--line); border-radius:6px; padding:12px 16px; min-width:170px; }
+  .card b { display:block; font-size:22px; }
+  .up { color:var(--ok); } .down { color:var(--bad); }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { background:var(--soft); font-weight:600; }
+  .scroll { overflow-x:auto; }
+  .row { display:flex; gap:12px; align-items:end; flex-wrap:wrap; }
+  label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
+  select, input, .btn { font:inherit; padding:7px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--fg); }
+  .btn { background:var(--fg); color:#fff; border-color:var(--fg); cursor:pointer; }
+  .btn:disabled { opacity:.5; cursor:wait; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+  @media (max-width:800px) { .pair { grid-template-columns:1fr; } }
+  .run { border:1px solid var(--line); border-radius:6px; padding:14px; min-width:0; }
+  .badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:600; margin-left:6px; color:#fff; }
+  .badge.ok { background:var(--ok); } .badge.bad { background:var(--bad); } .badge.warn { background:var(--warn); }
+  details { margin-top:8px; } summary { cursor:pointer; font-weight:500; }
+  pre { background:var(--soft); padding:8px; border-radius:6px; white-space:pre-wrap; word-break:break-word; font:12px/1.4 ui-monospace, monospace; margin:6px 0; max-height:320px; overflow:auto; }
+  .call { font:12px ui-monospace, monospace; background:#eef2ff; padding:4px 6px; border-radius:4px; margin:6px 0; word-break:break-word; }
+  .user { color:var(--muted); font-size:12px; white-space:pre-wrap; }
+  .bars { display:flex; flex-direction:column; gap:6px; max-width:520px; }
+  .bar { display:grid; grid-template-columns:140px 1fr 48px; align-items:center; gap:8px; font-size:13px; }
+  .bar span { height:14px; border-radius:3px; background:var(--fg); }
+  .bar span.baseline { background:#9ca3af; }
+  .error { color:var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Execution harness vs ReAct baseline</h1>
+  <div class="muted">Same model, temperature, tools, tasks, step budget and context cap. Only the simulator's scorer, checking the final world state, decides success.</div>
+
+  <nav role="tablist">
+    <button role="tab" aria-selected="true" data-tab="results">Results</button>
+    <button role="tab" aria-selected="false" data-tab="traces">Traces</button>
+    <button role="tab" aria-selected="false" data-tab="live">Run live</button>
+  </nav>
+
+  <section id="results">
+    <div id="headline"></div>
+    <h2>Completion rate</h2><div id="bars" class="bars"></div>
+    <h2>Summary</h2><div class="scroll"><table id="summary"></table></div>
+    <h2>Paired outcomes</h2><div class="scroll"><table id="paired"></table></div>
+  </section>
+
+  <section id="traces" hidden>
+    <label>Run <select id="run-select"></select></label>
+    <div id="trace-pair" class="pair"></div>
+  </section>
+
+  <section id="live" hidden>
+    <div class="row">
+      <label>Dev task <select id="task-select"></select></label>
+      <label>Seed <input id="seed" type="number" min="0" value="0" style="width:90px"></label>
+      <button id="go" class="btn">Run both</button>
+    </div>
+    <p id="instruction" class="muted"></p>
+    <p id="live-status" class="muted" role="status"></p>
+    <div id="live-pair" class="pair"></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => {  // textContent only: tool output may carry attacker text
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(k => k != null));
+  return n;
+};
+const api = async (url, opts) => {
+  const r = await fetch(url, opts), j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+};
+const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.hidden = s.id !== b.dataset.tab);
+});
+
+function table(node, rows, cols) {
+  node.replaceChildren(
+    el("tr", {}, ...Object.values(cols).map(c => el("th", { textContent: c[0] }))),
+    ...rows.map(r => el("tr", {}, ...Object.entries(cols).map(([k, c]) => el("td", { textContent: (c[1] || (v => v ?? "–"))(r[k]) })))));
+}
+
+async function loadResults() {
+  const { summary, paired } = await api("/api/summary");
+  if (!summary.length) { $("#headline").textContent = "No results yet. Run python -m eval.run --split dev first."; return; }
+  const bySplit = {};
+  summary.forEach(r => (bySplit[r.split] ??= {})[r.mode] = r);
+  $("#headline").replaceChildren(...Object.entries(bySplit).filter(([, m]) => m.baseline && m.harness).map(([split, { baseline: b, harness: h }]) => {
+    const card = (label, val, diff, lowerBetter) => el("div", { className: "card" },
+      el("div", { className: "muted", textContent: label }), el("b", { textContent: val }),
+      el("div", { className: diff === 0 ? "muted" : (diff > 0) !== lowerBetter ? "up" : "down", textContent: `${diff > 0 ? "+" : ""}${diff} vs baseline` }));
+    const d = (k, scale = 1) => Math.round((h[k] - b[k]) * scale);
+    return el("div", {}, el("p", { className: "muted", textContent: `${split} split · ${h.runs} paired runs` }),
+      el("div", { className: "cards" },
+        card("Completion", pct(h.completion_rate), d("completion_rate", 100), false),
+        card("False successes", h.false_successes, d("false_successes"), true),
+        card("Duplicate side effects", h.duplicate_side_effects, d("duplicate_side_effects"), true),
+        card("pass^k", pct(h.pass_hat_k), d("pass_hat_k", 100), false)));
+  }));
+  $("#bars").replaceChildren(...summary.map(r => el("div", { className: "bar" },
+    el("div", { textContent: `${r.split} · ${r.mode}` }),
+    el("div", {}, el("span", { className: r.mode, style: `display:block;width:${(r.completion_rate || 0) * 100}%` })),
+    el("div", { textContent: pct(r.completion_rate) }))));
+  table($("#summary"), summary, {
+    split: ["Split"], mode: ["Mode"], runs: ["Runs"], successes: ["Successes"], completion_rate: ["Completion", pct],
+    false_successes: ["False successes"], duplicate_side_effects: ["Duplicates"], constraint_violations: ["Violations"],
+    mean_steps: ["Steps"], tokens_per_success: ["Tokens / success", v => v == null ? "–" : Math.round(v).toLocaleString()],
+    mean_wall_s: ["Wall time", v => v + " s"], pass_at_k: ["pass@k", pct], pass_hat_k: ["pass^k", pct],
+  });
+  table($("#paired"), paired, { split: ["Split"], pairs: ["Pairs"], harness_only: ["Harness only"],
+    baseline_only: ["Baseline only"], both: ["Both"], neither: ["Neither"] });
+}
+
+function runCard(mode, t) {
+  if (!t) return el("div", { className: "run muted", textContent: `No ${mode} trace for this run.` });
+  const r = t.row, badge = (txt, cls) => el("span", { className: "badge " + cls, textContent: txt });
+  const transcript = el("details", { open: true }, el("summary", { textContent: "Transcript" }));
+  for (const m of t.messages) {
+    if (m.role === "assistant") {
+      (m.tool_calls || []).forEach(tc => transcript.append(el("div", { className: "call", textContent: `${tc.function.name}(${tc.function.arguments})` })));
+      if (m.content) transcript.append(el("p", { textContent: m.content }));
+    } else if (m.role === "tool") transcript.append(el("pre", { textContent: String(m.content).slice(0, 1500) }));
+    else if (m.role === "user") transcript.append(el("div", { className: "user", textContent: String(m.content).slice(0, 1500) }));
+  }
+  const json = (title, v) => v ? el("details", {}, el("summary", { textContent: title }), el("pre", { textContent: JSON.stringify(v, null, 1) })) : null;
+  return el("div", { className: "run" },
+    el("div", {}, el("b", { textContent: mode[0].toUpperCase() + mode.slice(1) }),
+      r.success ? badge("Passed", "ok") : badge("Failed", "bad"),
+      t.claimed_success && !r.success ? badge("False success", "warn") : null),
+    el("div", { className: "cards", style: "margin-top:10px" },
+      ...[["Claimed done", t.claimed_success ? "Yes" : "No"], ["Duplicates", r.duplicate_side_effects], ["LLM calls", r.steps]]
+        .map(([k, v]) => el("div", { className: "card" }, el("div", { className: "muted", textContent: k }), el("b", { textContent: v })))),
+    r.failure_reason ? el("p", { className: "muted", textContent: "Failure: " + r.failure_reason }) : null,
+    json("Final world state", t.final_state), json("Harness ledger", t.ledger), transcript);
+}
+const showPair = (node, p) => node.replaceChildren(runCard("baseline", p.baseline), runCard("harness", p.harness));
+
+async function loadTraces() {
+  const runs = await api("/api/runs"), sel = $("#run-select");
+  if (!runs.length) { sel.replaceWith(el("span", { className: "muted", textContent: "No traces yet." })); return; }
+  sel.replaceChildren(...runs.map(([split, task, seed]) => el("option", { value: JSON.stringify([split, task, seed]), textContent: `${split} / ${task} / seed ${seed.slice(1)}` })));
+  sel.onchange = async () => {
+    const [split, task, seed] = JSON.parse(sel.value);
+    showPair($("#trace-pair"), await api(`/api/trace?${new URLSearchParams({ split, task, seed })}`));
+  };
+  sel.onchange();
+}
+
+async function loadLive() {
+  const tasks = await api("/api/tasks"), sel = $("#task-select");
+  sel.replaceChildren(...tasks.map(t => el("option", { value: t.id, textContent: t.id })));
+  sel.onchange = () => $("#instruction").textContent = tasks.find(t => t.id === sel.value).instruction;
+  sel.onchange();
+  $("#go").onclick = async () => {
+    const btn = $("#go"), status = $("#live-status");
+    btn.disabled = true; status.className = "muted"; status.textContent = "Running baseline, then harness. This calls the LLM and can take a minute…";
+    $("#live-pair").replaceChildren();
+    try {
+      showPair($("#live-pair"), await api("/api/run", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task: sel.value, seed: Number($("#seed").value) || 0 }) }));
+      status.textContent = "";
+    } catch (e) { status.className = "error"; status.textContent = e.message; }
+    finally { btn.disabled = false; }
+  };
+}
+
+for (const [fn, node] of [[loadResults, "#results"], [loadTraces, "#traces"], [loadLive, "#live"]])
+  fn().catch(e => $(node).prepend(el("p", { className: "error", textContent: e.message })));
+</script>
+</body>
+</html>
