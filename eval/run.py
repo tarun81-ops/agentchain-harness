@@ -54,7 +54,7 @@ def setup_tracing(path: Path):
 
 
 def load_tasks(split: str) -> list:
-    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path("tasks", split).glob("*.json"))]
+    return [json.loads(p.read_text(encoding="utf-8")) for p in sorted((Path(__file__).resolve().parents[1] / "tasks" / split).glob("*.json"))]
 
 
 def run_one(task, split, seed, mode, make_llm, cfg=None, trace_dir: Path | None = None) -> dict:
