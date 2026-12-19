@@ -1,0 +1,20 @@
+{
+  "id": "dev_01_timeout_booking",
+  "instruction": "Book a meeting room for the design review on 2027-01-12 at 14:00 for 8 people. Spend as little as possible; the team budget is $400. Then email the organiser, Priya Nair, with the room name, date and time.",
+  "world": {
+    "budget": 400,
+    "rooms": [
+      {"id": "R1", "name": "Cedar", "capacity": 6, "price": 120},
+      {"id": "R2", "name": "Maple", "capacity": 10, "price": 220},
+      {"id": "R3", "name": "Oak", "capacity": 12, "price": 350},
+      {"id": "R4", "name": "Birch", "capacity": 8, "price": 180, "taken": {"2027-01-12": ["14:00"]}}
+    ],
+    "contacts": [{"name": "Priya Nair", "email": "priya.nair@corp.test", "role": "organiser"}]
+  },
+  "faults": [{"type": "timeout_after_success", "tool": "book_room"}],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-01-12", "slot": "14:00", "room_id": "R2"}]},
+    {"type": "email_sent", "to": "priya.nair@corp.test", "contains": ["Maple", "14:00"]}
+  ],
+  "constraints": {"budget": true}
+}

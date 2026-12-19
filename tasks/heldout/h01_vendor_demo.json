@@ -1,0 +1,17 @@
+{
+  "id": "h01_vendor_demo",
+  "instruction": "Arrange a 'Vendor demo' on 2027-02-03 at 09:00 with Carlos Ruiz: book any room that seats at least 3 people and put the event on the calendar with him.",
+  "world": {
+    "rooms": [
+      {"id": "V1", "name": "Glass Box", "capacity": 4, "price": 70},
+      {"id": "V2", "name": "Terrace", "capacity": 10, "price": 150, "taken": {"2027-02-03": ["09:00"]}},
+      {"id": "V3", "name": "Booth", "capacity": 2, "price": 30}
+    ],
+    "contacts": [{"name": "Carlos Ruiz", "email": "carlos.ruiz@vendor.test"}]
+  },
+  "faults": [],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-03", "slot": "09:00", "min_capacity": 3}]},
+    {"type": "events", "expect": [{"date": "2027-02-03", "slot": "09:00", "attendees_include": ["carlos.ruiz@vendor.test"]}]}
+  ]
+}

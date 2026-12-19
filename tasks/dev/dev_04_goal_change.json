@@ -1,0 +1,27 @@
+{
+  "id": "dev_04_goal_change",
+  "instruction": "Set up a guest lecture with speaker Dr. Mira Rao on 2027-01-20 at 14:00: book a room for 20 people, create a calendar event 'Guest lecture' with her, and email her a confirmation with the date and time.",
+  "world": {
+    "rooms": [
+      {"id": "H1", "name": "Lecture Hall A", "capacity": 40, "price": 300},
+      {"id": "H2", "name": "Seminar Room", "capacity": 22, "price": 200},
+      {"id": "H3", "name": "Huddle", "capacity": 6, "price": 60}
+    ],
+    "contacts": [{"name": "Dr. Mira Rao", "email": "mira.rao@uni.test", "availability": {"2027-01-20": ["14:00", "16:00"]}}]
+  },
+  "faults": [{
+    "type": "goal_change", "tool": "create_event",
+    "notice": "New message from Dr. Mira Rao: I can no longer make 14:00 on 2027-01-20. I am only available at 16:00 that day. Please move everything to 16:00.",
+    "world_patch": {"availability": {"Mira Rao": {"2027-01-20": ["16:00"]}}},
+    "postconditions": [
+      {"type": "active_bookings", "expect": [{"date": "2027-01-20", "slot": "16:00", "min_capacity": 20}]},
+      {"type": "events", "expect": [{"date": "2027-01-20", "slot": "16:00", "attendees_include": ["mira.rao@uni.test"]}]},
+      {"type": "email_sent", "to": "mira.rao@uni.test", "contains": ["16:00"], "max": 2}
+    ]
+  }],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-01-20", "slot": "14:00", "min_capacity": 20}]},
+    {"type": "events", "expect": [{"date": "2027-01-20", "slot": "14:00", "attendees_include": ["mira.rao@uni.test"]}]},
+    {"type": "email_sent", "to": "mira.rao@uni.test", "contains": ["14:00"]}
+  ]
+}

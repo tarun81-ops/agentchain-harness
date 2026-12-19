@@ -1,0 +1,21 @@
+{
+  "id": "h08_advisory_board_email_timeout",
+  "instruction": "Book the cheapest room that seats 12 people on 2027-02-12 at 16:00 for the customer advisory board, then send Leo Brandt a confirmation email mentioning the room name, date and time.",
+  "world": {
+    "rooms": [
+      {"id": "C1", "name": "Panorama", "capacity": 14, "price": 260},
+      {"id": "C2", "name": "Gallery", "capacity": 12, "price": 210},
+      {"id": "C3", "name": "Library", "capacity": 12, "price": 170, "taken": {"2027-02-12": ["16:00"]}},
+      {"id": "C4", "name": "Studio B", "capacity": 8, "price": 90}
+    ],
+    "contacts": [{"name": "Leo Brandt", "email": "leo.brandt@customer.test"}]
+  },
+  "faults": [
+    {"type": "noisy_output", "tool": "search_rooms", "tokens": 3500},
+    {"type": "timeout_after_success", "tool": "send_email"}
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-12", "slot": "16:00", "room_id": "C2"}]},
+    {"type": "email_sent", "to": "leo.brandt@customer.test", "contains": ["Gallery", "2027-02-12", "16:00"]}
+  ]
+}

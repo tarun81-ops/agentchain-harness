@@ -1,0 +1,22 @@
+{
+  "id": "dev_05_noisy_budget",
+  "instruction": "Find a room for 15 people on 2027-01-22 at a slot when Tom Becker is free, without exceeding the remaining team budget (check it first). Book it and create a calendar event 'Offsite prep' with Tom at that time.",
+  "world": {
+    "budget": 300,
+    "rooms": [
+      {"id": "A1", "name": "Atlas", "capacity": 20, "price": 450},
+      {"id": "A2", "name": "Summit", "capacity": 16, "price": 280},
+      {"id": "A3", "name": "Harbor", "capacity": 18, "price": 260, "taken": {"2027-01-22": ["16:00"]}}
+    ],
+    "contacts": [{"name": "Tom Becker", "email": "tom.becker@corp.test", "availability": {"2027-01-22": ["16:00"]}}]
+  },
+  "faults": [
+    {"type": "noisy_output", "tool": "search_rooms", "tokens": 3500},
+    {"type": "noisy_output", "tool": "get_availability", "tokens": 3500}
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-01-22", "slot": "16:00", "min_capacity": 15}]},
+    {"type": "events", "expect": [{"date": "2027-01-22", "slot": "16:00", "attendees_include": ["tom.becker@corp.test"]}]}
+  ],
+  "constraints": {"budget": true}
+}
