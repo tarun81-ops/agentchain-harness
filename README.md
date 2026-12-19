@@ -64,18 +64,15 @@ python -m eval.report                                       # -> results/report.
 # Final run only, after the harness is frozen (tag v1.0-harness-frozen):
 python -m eval.run --split heldout --seeds 0 1 2 --final
 ```
-## Web app: Agent Arena
+## Web app: Harness
 ```powershell
 python -m web.server            # -> http://127.0.0.1:8000 (or set PORT)
 ```
-| Page | What it does |
-|---|---|
-| Model | Read-only view of the Nemotron 3 Ultra settings from `.env`, and a connection test that makes one tool-calling request. The key never reaches the browser. |
-| Task Builder | Preset task, or a custom instruction in a preset's tool environment (unscored: no ground truth). Choose baseline and/or harness, trials, which harness mechanisms are on, and limits (LLM calls, wall time, token budget, tool calls, context cap). |
-| Run Agent | One-click run of a preset, plus a web question answered through the harness with the real Olostep tools. |
-| Execution Monitor | Live timeline over Server-Sent Events: every LLM call, tool call, harness decision (checkpoint, duplicate prevented, uncertain outcome, guard block, goal change, DONE rejected) and scorer result. |
-| Benchmarks | Per model and condition: completion, false DONE, duplicate-action rate, execution-failure rate, recovery rate (success where a fault fired), time, tokens, LLM calls, cost per success. Export as CSV. |
-| Execution History | Every run (`results/web/<id>.json`, git-ignored) plus the committed CLI traces. |
+The Harness dashboard lets you connect OpenAI, Anthropic, Google Gemini, or an OpenAI-compatible provider; submit tasks to the existing simulator-backed agent; follow live execution events; and inspect checklists, usage, and run results. Provider keys are encrypted at rest and are never returned to the browser.
+
+Vercel serves the static frontend from `web/app`. The Python API (`python -m web.server`) must be hosted separately; configure the frontend with `?api=https://your-backend.example.com` to connect it. The API server uses in-memory live-run state and local encrypted key/run files, so deploy it on a persistent host and restrict access appropriately rather than exposing the development server directly.
+
+The original benchmark-results site can still be generated with `python -m web.export_site`.
 
 `tasks/demo/demo_event_management.json` is the showcase: book a hall within ₹50,000, invite three speakers, while the booking API times out after succeeding, the calendar write is silently lost, and a speaker changes availability after the first email.
 

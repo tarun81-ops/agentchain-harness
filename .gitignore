@@ -6,5 +6,6 @@ __pycache__/
 *.sqlite
 *.db
 results/live/
+results/harness/
 data/
 results/web/

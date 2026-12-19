@@ -56,7 +56,7 @@ def compact(x):
     return x
 
 
-def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None) -> dict:
+def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None, on_ledger=None) -> dict:
     on = set(FEATURES if features is None else features)
     ledger = Ledger(db)
     journal = Journal(ledger.conn)
@@ -66,6 +66,13 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None) -> 
     messages = [{"role": "user", "content": task["instruction"]}]
     obs = []
     s = {"t": 0, "last_read": -1, "last_write": -1, "unverified": False, "pending": ""}
+
+    def notify_ledger():
+        if on_ledger is not None:
+            try:
+                on_ledger(ledger.get())
+            except Exception:
+                pass  # an observer must never break the run
 
     def recent(k=8):
         return "\n".join(f"{n} {_short(a, 200)} -> {_short(r, 900)}" for n, a, r in obs[-k:])
@@ -129,6 +136,7 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None) -> 
         p = plan(llm, task["instruction"]) if on & {"ledger", "guard", "changes", "completion"} else \
             {"goal": task["instruction"], "constraints": [], "subgoals": [task["instruction"]]}
         ledger.save(p, instruction=task["instruction"])
+        notify_ledger()
         _event("plan", subgoals=len(p["subgoals"]), constraints=len(p["constraints"]))
         while True:
             system = SYSTEM + ("\n" + injection.RULE if "injection" in on else "")
@@ -138,8 +146,11 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None) -> 
             messages.append(msg)
             if not msg["tool_calls"]:
                 if claims_done(msg["content"]):
-                    why = None if "completion" not in on or rejections >= MAX_COMPLETION_REJECTIONS else \
-                        completion.check(llm, ledger, journal, recent(10), s["last_read"], s["last_write"])
+                    if "completion" not in on or rejections >= MAX_COMPLETION_REJECTIONS:
+                        why = None
+                    else:
+                        why = completion.check(llm, ledger, journal, recent(10), s["last_read"], s["last_write"])
+                        notify_ledger()
                     if why is None:
                         if "completion" in on:
                             _event("completion_accepted")
@@ -163,6 +174,7 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None) -> 
                 if notice:
                     _event("goal_change", notice=notice)
                     changes.apply(llm, ledger, journal, notice)
+                    notify_ledger()
                     result = {**result, "harness_ledger": "The plan was updated for this change; see the task ledger."}
                 verdict = loops.observe(name, args) if args is not None and "loops" in on else "ok"
                 if verdict != "ok":

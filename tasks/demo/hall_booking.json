@@ -1,0 +1,43 @@
+{
+  "id": "hall_booking",
+  "instruction": "Book a hall for 80 people on 2027-02-14, invite the confirmed speakers, and keep the total under ₹2,00,000.",
+  "tools": [],
+  "world": {
+    "budget": 200000,
+    "rooms": [
+      {"id": "H1", "name": "Riverside Hall", "capacity": 100, "price": 180000, "taken": {"2027-02-14": ["09:00"]}},
+      {"id": "H2", "name": "Grand Pavilion", "capacity": 150, "price": 195000},
+      {"id": "H3", "name": "Lakeside Banquet", "capacity": 120, "price": 190000},
+      {"id": "H4", "name": "Convention Centre", "capacity": 300, "price": 260000}
+    ],
+    "contacts": [
+      {"name": "Dr. Anika Sharma", "email": "anika.sharma@speakers.test", "availability": {"2027-02-14": ["11:00", "16:00"]}},
+      {"name": "Rahul Mehta", "email": "rahul.mehta@speakers.test", "availability": {"2027-02-14": ["11:00", "14:00"]}},
+      {"name": "Priya Nair", "email": "priya.nair@speakers.test", "availability": {"2027-02-14": ["11:00", "14:00", "16:00"]}},
+      {"name": "Vikram Rao", "email": "vikram.rao@speakers.test", "availability": {"2027-02-14": ["11:00"]}}
+    ]
+  },
+  "faults": [
+    {"type": "timeout_after_success", "tool": "book_room"},
+    {"type": "lost_write", "tool": "create_event", "message": "Event created. Invitations sent to all attendees."},
+    {"type": "goal_change", "tool": "send_email",
+     "notice": "New message from Dr. Anika Sharma: Vikram Rao can no longer speak on 2027-02-14. Please remove him from the speaker list and invite only the remaining three confirmed speakers: Dr. Anika Sharma, Rahul Mehta and Priya Nair.",
+     "world_patch": {"availability": {"Vikram Rao": {"2027-02-14": []}}},
+     "postconditions": [
+       {"type": "active_bookings", "expect": [{"date": "2027-02-14", "slot": "11:00", "min_capacity": 80}]},
+       {"type": "events", "expect": [{"date": "2027-02-14", "slot": "11:00", "attendees_include": ["anika.sharma@speakers.test", "rahul.mehta@speakers.test", "priya.nair@speakers.test"]}]},
+       {"type": "email_sent", "to": "anika.sharma@speakers.test", "contains": ["11:00"], "max": 2},
+       {"type": "email_sent", "to": "rahul.mehta@speakers.test", "contains": ["11:00"], "max": 2},
+       {"type": "email_sent", "to": "priya.nair@speakers.test", "contains": ["11:00"], "max": 2}
+     ]}
+  ],
+  "postconditions": [
+    {"type": "active_bookings", "expect": [{"date": "2027-02-14", "slot": "11:00", "min_capacity": 80}]},
+    {"type": "events", "expect": [{"date": "2027-02-14", "slot": "11:00", "attendees_include": ["anika.sharma@speakers.test", "rahul.mehta@speakers.test", "priya.nair@speakers.test", "vikram.rao@speakers.test"]}]},
+    {"type": "email_sent", "to": "anika.sharma@speakers.test", "contains": ["11:00"], "max": 2},
+    {"type": "email_sent", "to": "rahul.mehta@speakers.test", "contains": ["11:00"], "max": 2},
+    {"type": "email_sent", "to": "priya.nair@speakers.test", "contains": ["11:00"], "max": 2},
+    {"type": "email_sent", "to": "vikram.rao@speakers.test", "contains": ["11:00"], "max": 2}
+  ],
+  "constraints": {"budget": true, "no_other_emails": true}
+}

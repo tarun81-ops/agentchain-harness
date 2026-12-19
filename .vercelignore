@@ -1,3 +1,6 @@
 /*
 !/site
+!/web/
+!/web/app/
+!/web/app/**
 !/vercel.json

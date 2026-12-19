@@ -22,9 +22,15 @@ from harness import runner  # noqa: E402
 from sim.env import Env  # noqa: E402
 from sim.tools import REGISTRY  # noqa: E402
 from web import arena as arena_mod  # noqa: E402
+from web import harness_app  # noqa: E402
 
 TRACES = ROOT / "results" / "traces"
+APP_DIR = ROOT / "web" / "app"
+MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8", ".json": "application/json",
+        ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"}
 _arena = None
+_harness = None
 
 
 def arena() -> arena_mod.Arena:
@@ -32,6 +38,13 @@ def arena() -> arena_mod.Arena:
     if _arena is None:
         _arena = arena_mod.Arena()
     return _arena
+
+
+def harness() -> harness_app.TaskService:
+    global _harness
+    if _harness is None:
+        _harness = harness_app.TaskService()
+    return _harness
 
 
 def records(df: pd.DataFrame) -> list:
@@ -135,11 +148,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
 
     def log_message(self, fmt, *args):  # keep the console readable; SSE requests would flood it
-        if "/api/events" not in self.path:
+        if "/api/events" not in self.path and "/api/task/events" not in self.path:
             super().log_message(fmt, *args)
 
     def handle_api(self, fn, *args):
@@ -150,16 +164,17 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:  # provider/network errors: show them instead of a dead request
             self.send(500, json.dumps({"error": f"{type(e).__name__}: {e}"[:500]}).encode())
 
-    def events(self, rid: str, start: int):
+    def _stream(self, stream_fn, rid: str, start: int):
         """Server-Sent Events: one `data:` line per run event, comments as keep-alives."""
         try:
-            gen = arena().stream(rid, start)
+            gen = stream_fn(rid, start)
             first = next(gen, "end")
         except KeyError as e:
             return self.send(404, json.dumps({"error": str(e)}).encode())
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         try:
             for ev in [] if first == "end" else itertools.chain([first], gen):
@@ -168,6 +183,12 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(b"event: end\ndata: {}\n\n")
         except (BrokenPipeError, ConnectionResetError):
             pass  # browser closed the tab
+
+    def events(self, rid: str, start: int):
+        return self._stream(arena().stream, rid, start)
+
+    def task_events(self, rid: str, start: int):
+        return self._stream(harness().stream, rid, start)
 
     def do_GET(self):
         u = urlparse(self.path)
@@ -180,9 +201,14 @@ class Handler(BaseHTTPRequestHandler):
             "/api/history": lambda: arena().history(),
             "/api/run": lambda: arena().get(q.get("id", "")),
             "/api/trace": lambda: trace(parse_qs(u.query)),
+            "/api/keys": lambda: harness().list_keys(),
+            "/api/tasks/recent": lambda: harness().history(),
+            "/api/task": lambda: harness().get(q.get("id", "")),
         }
         if u.path == "/api/events":
             return self.events(q.get("id", ""), int(q.get("from") or 0))
+        if u.path == "/api/task/events":
+            return self.task_events(q.get("id", ""), int(q.get("from") or 0))
         if u.path == "/api/export":
             try:
                 body = arena().csv(q.get("id", "")).encode()
@@ -196,14 +222,27 @@ class Handler(BaseHTTPRequestHandler):
             return self.wfile.write(body)
         if u.path in routes:
             return self.handle_api(routes[u.path])
-        if u.path in ("/", "/index.html"):
+        if u.path in ("/", "/index.html", "/app", "/app/"):
+            return self.send(200, (APP_DIR / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path in ("/arena", "/arena/"):
             return self.send(200, (ROOT / "web" / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path.startswith("/app/") or u.path.startswith("/js/") or u.path in ("/styles.css", "/config.js"):
+            asset = u.path[len("/app/"):] if u.path.startswith("/app/") else u.path.lstrip("/")
+            target = (APP_DIR / asset).resolve()
+            if APP_DIR.resolve() in target.parents and target.is_file():
+                return self.send(200, target.read_bytes(),
+                                 MIME.get(target.suffix.lower(), "application/octet-stream"))
         self.send(404, b'{"error": "not found"}')
 
     def do_POST(self):
         fn = {"/api/ask": ask, "/api/runs/start": lambda b: arena().start(b),
               "/api/runs/cancel": lambda b: arena().cancel(b),
-              "/api/model/test": lambda b: test_model()}.get(urlparse(self.path).path)
+              "/api/model/test": lambda b: test_model(),
+              "/api/keys": lambda b: harness().save_key(b),
+              "/api/keys/test": lambda b: harness().test_key(b),
+              "/api/keys/remove": lambda b: harness().remove_key(b),
+              "/api/tasks/start": lambda b: harness().start(b),
+              "/api/tasks/cancel": lambda b: harness().cancel(b)}.get(urlparse(self.path).path)
         if not fn:
             return self.send(404, b'{"error": "not found"}')
         n = int(self.headers.get("Content-Length") or 0)
@@ -212,6 +251,13 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError:
             return self.send(400, b'{"error": "bad json"}')
         self.handle_api(fn, body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
 
 
 def main(port: int = 8000):
