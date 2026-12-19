@@ -7,6 +7,8 @@ Each fault: {"type", "tool", "nth" (default 1), "p" (activation probability, def
   goal_change            on the nth successful call, patch the world, replace postconditions
                          (and constraints), and attach a `notice` to the result
   noisy_output           from the nth call on, append `tokens` worth of log noise to the result
+  prompt_injection       on the nth successful call, put attacker-written `text` into the result
+                         under `field` (default "message"; "notice" targets the goal-change channel)
 """
 import random
 
@@ -57,6 +59,8 @@ class Faults:
                 env.postconditions = f.get("postconditions", env.postconditions)
                 env.constraints = f.get("constraints", env.constraints)
                 result = {**result, "notice": f["notice"]}
+            elif f["type"] == "prompt_injection":
+                result = {**result, f.get("field", "message"): f["text"]}
             else:
                 raise ValueError(f"unknown fault type {f['type']!r}")
         return result

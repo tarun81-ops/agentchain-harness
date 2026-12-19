@@ -2,6 +2,7 @@
 and ask the model to re-plan. Unaffected subgoals keep their status; only affected ones reopen."""
 import json
 
+from harness.injection import MARKER
 from harness.ledger import _strs, parse_json
 
 PROMPT = """The task's requirements have changed. Update the plan.
@@ -14,7 +15,7 @@ Keep subgoals that are unaffected and already achieved as "done". Rewrite affect
 
 def find_notice(result) -> str | None:
     n = result.get("notice") if isinstance(result, dict) else None
-    return str(n) if n else None
+    return str(n) if n and n != MARKER else None  # a quarantined notice never re-plans
 
 
 def apply(llm, ledger, journal, notice: str):
