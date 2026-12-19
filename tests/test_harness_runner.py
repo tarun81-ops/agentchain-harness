@@ -108,3 +108,24 @@ def test_harness_loop_abort_and_goal_change():
     out = runner.run(T, env, FakeLLM(respond))
     assert out["reason"] == "loop_abort" and len(replans) == 1
     assert out["ledger"]["goal"] == "g at 11:00" and out["ledger"]["updates"] == ["Move to 11:00"]
+
+
+def test_switching_off_the_journal_and_verify_lets_the_duplicate_through():
+    e = Env(T, 0)
+    runner.run(T, e, FakeLLM(responder()), features=set(runner.FEATURES) - {"journal", "verify", "guard"})
+    assert score(e)["duplicate_side_effects"] >= 1
+
+
+def test_tool_call_limit_stops_the_run():
+    out = runner.run(T, Env(T, 0, max_tool_calls=1), FakeLLM(responder()))
+    assert out["reason"] == "max_tool_calls"
+
+
+def test_events_reach_the_sink():
+    got = []
+    tok = runner.SINK.set(lambda name, attrs: got.append(name))
+    try:
+        runner.run(T, Env(T, 0), FakeLLM(responder()))
+    finally:
+        runner.SINK.reset(tok)
+    assert {"plan", "uncertain_outcome", "checkpoint"} <= set(got)

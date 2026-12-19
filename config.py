@@ -15,6 +15,10 @@ class Config:
     max_steps: int           # max LLM calls per run (every call counts, harness-internal ones too)
     max_tokens: int          # max output tokens per LLM call
     max_context_tokens: int  # context window cap applied to every request
+    timeout: float = 60.0    # seconds per LLM request
+    max_wall_s: float = 0    # whole-run wall clock limit; 0 = none
+    max_total_tokens: int = 0  # input + output tokens across the run; 0 = none
+    max_tool_calls: int = 0  # tool executions per run; 0 = none
 
 
 def load() -> Config:
@@ -29,4 +33,8 @@ def load() -> Config:
         max_steps=int(os.getenv("MAX_STEPS", "30")),
         max_tokens=int(os.getenv("MAX_TOKENS", "1024")),
         max_context_tokens=int(os.getenv("MAX_CONTEXT_TOKENS", "6000")),
+        timeout=float(os.getenv("LLM_TIMEOUT", "60")),
+        max_wall_s=float(os.getenv("MAX_WALL_S", "0")),
+        max_total_tokens=int(os.getenv("MAX_TOTAL_TOKENS", "0")),
+        max_tool_calls=int(os.getenv("MAX_TOOL_CALLS", "0")),
     )

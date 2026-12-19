@@ -86,3 +86,11 @@ def test_email_duplicate_fails_max():
         e.call("send_email", {"to": "priya@corp.test", "subject": "Room", "body": "14:00"})
     s = score(e)
     assert s["duplicate_side_effects"] == 1 and "email_sent:priya@corp.test" in s["failures"]
+
+
+def test_lost_write_reports_success_but_changes_nothing():
+    e = env([{"type": "lost_write", "tool": "send_email"}])
+    r = e.call("send_email", {"to": "priya@corp.test", "subject": "Room", "body": "Oak at 14:00"})
+    assert r["status"] == "ok" and e.world.sent == [] and e.faults.fired == 1
+    e.call("send_email", {"to": "priya@corp.test", "subject": "Room", "body": "Oak at 14:00"})
+    assert len(e.world.sent) == 1

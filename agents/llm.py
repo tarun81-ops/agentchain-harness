@@ -1,6 +1,7 @@
 """Shared model client. Baseline and harness MUST both use this: same model, temperature,
 seed, per-call max_tokens, context cap and step budget."""
 import json
+import time
 
 from opentelemetry import trace
 
@@ -10,7 +11,7 @@ tracer = trace.get_tracer(__name__)
 
 
 class BudgetExceeded(Exception):
-    pass
+    """str(e) names the limit that was hit: max_steps, max_time, max_tokens, max_tool_calls or cancelled."""
 
 
 def _est(m) -> int:
@@ -46,12 +47,19 @@ class LLM:
         self.cfg = cfg or config.load()
         if not self.cfg.api_key:
             raise RuntimeError("LLM_API_KEY is not set (copy .env.example to .env)")
-        self.client = OpenAI(api_key=self.cfg.api_key, base_url=self.cfg.base_url, max_retries=8)
+        self.client = OpenAI(api_key=self.cfg.api_key, base_url=self.cfg.base_url, max_retries=8,
+                             timeout=self.cfg.timeout)
         self.calls = self.input_tokens = self.output_tokens = 0
+        self.started = time.monotonic()
 
     def chat(self, messages: list, tools: list | None = None) -> dict:
-        if self.calls >= self.cfg.max_steps:
-            raise BudgetExceeded(f"step budget of {self.cfg.max_steps} LLM calls used")
+        c = self.cfg
+        if self.calls >= c.max_steps:
+            raise BudgetExceeded("max_steps")
+        if c.max_wall_s and time.monotonic() - self.started > c.max_wall_s:
+            raise BudgetExceeded("max_time")
+        if c.max_total_tokens and self.input_tokens + self.output_tokens >= c.max_total_tokens:
+            raise BudgetExceeded("max_tokens")
         self.calls += 1
         kw = dict(model=self.cfg.model, temperature=self.cfg.temperature, max_tokens=self.cfg.max_tokens,
                   messages=fit_context(messages, self.cfg.max_context_tokens))

@@ -3,6 +3,7 @@ import json
 
 from opentelemetry import trace
 
+from agents.llm import BudgetExceeded
 from sim.faults import Faults
 from sim.tools import REGISTRY
 from sim.world import World
@@ -11,8 +12,8 @@ tracer = trace.get_tracer(__name__)
 
 
 class Env:
-    def __init__(self, task: dict, seed: int):
-        self.task, self.seed = task, seed
+    def __init__(self, task: dict, seed: int, max_tool_calls: int = 0):
+        self.task, self.seed, self.max_tool_calls = task, seed, max_tool_calls
         self.world = World(task["world"], seed)
         self.postconditions = task["postconditions"]
         self.constraints = task.get("constraints", {})
@@ -40,9 +41,13 @@ class Env:
             return result
 
     def _call(self, name: str, args: dict) -> dict:
+        if self.max_tool_calls and self.world.calls >= self.max_tool_calls:
+            raise BudgetExceeded("max_tool_calls")
         self.world.tick()
         if name not in self.tools:
             return {"error": f"unknown tool {name!r}"}
+        if (lost := self.faults.before(name, args)) is not None:
+            return lost
         try:
             result = self.tools[name]["fn"](self.world, **args)
         except TypeError as e:

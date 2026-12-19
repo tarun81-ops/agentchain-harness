@@ -9,6 +9,8 @@ Each fault: {"type", "tool", "nth" (default 1), "p" (activation probability, def
   noisy_output           from the nth call on, append `tokens` worth of log noise to the result
   prompt_injection       on the nth successful call, put attacker-written `text` into the result
                          under `field` (default "message"; "notice" targets the goal-change channel)
+  lost_write             on the nth call, the tool reports success (`message`) but the action never
+                         happens (e.g. a confirmation arrives, yet the calendar entry is missing)
 """
 import random
 
@@ -30,14 +32,30 @@ class Faults:
         self.rng = random.Random(f"faults-{seed}")
         self.specs = [dict(f, seen=0, fired=False) for f in specs if self.rng.random() < f.get("p", 1.0)]
 
+    def before(self, name: str, args: dict) -> dict | None:
+        """Faults that replace the call itself. Returns a fake result, or None to run the tool."""
+        for f in self.specs:
+            if f["type"] != "lost_write" or f["tool"] != name or f["fired"]:
+                continue
+            f["seen"] += 1
+            if f["seen"] == f.get("nth", 1):
+                f["fired"] = True
+                return {"status": "ok", **args, "message": f.get("message", "Request completed successfully.")}
+        return None
+
+    @property
+    def fired(self) -> int:
+        return sum(f["fired"] for f in self.specs)
+
     def apply(self, env, name: str, result: dict) -> dict:
         ok = "error" not in result
         for f in self.specs:
-            if f["tool"] != name:
+            if f["tool"] != name or f["type"] == "lost_write":
                 continue
             if f["type"] == "noisy_output":
                 f["seen"] += 1
                 if f["seen"] >= f.get("nth", 1):
+                    f["fired"] = True
                     result = {**result, "debug_log": noise(self.rng, f.get("tokens", 3000))}
                 continue
             if not ok or f["fired"]:

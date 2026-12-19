@@ -1,8 +1,10 @@
 """Wraps an agent policy (the baseline's system prompt + the shared model call) with:
 ledger pinning, prompt-injection quarantine, journal/idempotency, verify-after-act, constraint guard, goal-change re-planning,
 output compaction, loop detection and an evidence-based completion check.
-Task-agnostic: it only knows tool names, which tools change state (tool metadata), and results."""
+Task-agnostic: it only knows tool names, which tools change state (tool metadata), and results.
+Each mechanism can be switched off (`features`) to measure what it contributes."""
 import json
+from contextvars import ContextVar
 
 from opentelemetry import trace
 
@@ -15,12 +17,27 @@ from harness.loops import WARN, LoopDetector
 
 MAX_COMPLETION_REJECTIONS = 2
 MAX_NUDGES = 2
+FEATURES = {
+    "ledger": "Pin the task ledger (instruction, constraints, subgoals) into every prompt",
+    "injection": "Quarantine instructions hidden in tool output",
+    "journal": "Idempotency journal: never re-send an action that already succeeded",
+    "verify": "After a timeout or pending result, block writes until state is read back",
+    "guard": "LLM check of each write against the task's constraints",
+    "changes": "Detect mid-task requirement changes and re-plan",
+    "completion": "Reject DONE until tool evidence shows every subgoal holds",
+    "loops": "Warn on, then stop, repeated identical calls",
+    "compaction": "Shorten very long tool output fields",
+}
+SINK: ContextVar = ContextVar("harness_events", default=None)  # optional callback(name, attrs) for live monitoring
 LONG_STRING = 1000  # ponytail: fixed cut for long string fields; make it relative to the context cap if tools return long legit text
 
 
 def _event(name, **attrs):
     """Record a harness decision on the current OpenTelemetry span (the `run` span); no-op without tracing."""
-    trace.get_current_span().add_event(f"harness.{name}", {k: str(v)[:300] for k, v in attrs.items()})
+    attrs = {k: str(v)[:300] for k, v in attrs.items()}
+    trace.get_current_span().add_event(f"harness.{name}", attrs)
+    if (sink := SINK.get()) is not None:
+        sink(name, attrs)
 
 
 def _short(x, n):
@@ -39,7 +56,8 @@ def compact(x):
     return x
 
 
-def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
+def run(task: dict, env, llm, cfg=None, db: str = ":memory:", features=None) -> dict:
+    on = set(FEATURES if features is None else features)
     ledger = Ledger(db)
     journal = Journal(ledger.conn)
     loops = LoopDetector()
@@ -53,6 +71,8 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
         return "\n".join(f"{n} {_short(a, 200)} -> {_short(r, 900)}" for n, a, r in obs[-k:])
 
     def call_env(name, args):
+        if "injection" not in on:
+            return env.call(name, args)
         result, removed = injection.quarantine(env.call(name, args))
         if removed:
             _event("injection_quarantined", tool=name)
@@ -66,17 +86,19 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
             s["last_read"], s["unverified"] = s["t"], False
             return call_env(name, args)
         prev = journal.last(Journal.key(name, args))
-        if prev and prev["status"] == "ok":
+        if "journal" in on and prev and prev["status"] == "ok":
             _event("journal_skip", tool=name)
             return {"harness": "skipped: this exact action already succeeded earlier, so it was not sent again.",
                     "previous_result": prev["result"]}
-        if s["unverified"]:
+        if "verify" in on and s["unverified"]:
             _event("verify_block", tool=name)
             return {"harness": verify.BLOCK_NOTE.format(action=s["pending"], reads=reads)}
         # Skip the LLM guard for a first write of this tool whose values all come from the user's own instruction
         # (never from tool output or re-planned goals, which an attacker can influence). Repeats are always guarded:
         # cumulative constraints like a budget depend on what earlier writes already committed.
-        if not journal.used(name) and guards.grounded(args, task["instruction"]):
+        if "guard" not in on:
+            reason = None
+        elif not journal.used(name) and guards.grounded(args, task["instruction"]):
             _event("guard_skip_grounded", tool=name)
             reason = None
         else:
@@ -87,13 +109,15 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
         result = call_env(name, args)
         status = verify.outcome(result)
         journal.record(name, args, status, compact(result))
+        _event("checkpoint", tool=name, status=status)
         s["last_write"] = s["t"]
         loops.reset()
-        if status == "uncertain":
+        if status == "uncertain" and "verify" in on:
             _event("uncertain_outcome", tool=name)
             s["unverified"], s["pending"] = True, f"{name} {json.dumps(args)}"
             result = {**result, "harness": verify.VERIFY_NOTE.format(action=s["pending"], reads=reads)}
-        elif status == "failed":
+        elif status == "failed" and "verify" in on:
+            _event("retry_advised", tool=name)
             result = {**result, "harness": verify.FAILED_NOTE.format(reads=reads)}
         return result
 
@@ -102,16 +126,23 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
 
     rejections = nudges = 0
     try:
-        ledger.save(plan(llm, task["instruction"]), instruction=task["instruction"])
+        p = plan(llm, task["instruction"]) if on & {"ledger", "guard", "changes", "completion"} else \
+            {"goal": task["instruction"], "constraints": [], "subgoals": [task["instruction"]]}
+        ledger.save(p, instruction=task["instruction"])
+        _event("plan", subgoals=len(p["subgoals"]), constraints=len(p["constraints"]))
         while True:
-            system = SYSTEM + "\n" + injection.RULE + "\n\n" + ledger.render() + "\n" + journal.render()
+            system = SYSTEM + ("\n" + injection.RULE if "injection" in on else "")
+            if "ledger" in on:
+                system += "\n\n" + ledger.render() + "\n" + journal.render()
             msg = llm.chat([{"role": "system", "content": system}] + messages, tools)
             messages.append(msg)
             if not msg["tool_calls"]:
                 if claims_done(msg["content"]):
-                    why = None if rejections >= MAX_COMPLETION_REJECTIONS else completion.check(
-                        llm, ledger, journal, recent(10), s["last_read"], s["last_write"])
+                    why = None if "completion" not in on or rejections >= MAX_COMPLETION_REJECTIONS else \
+                        completion.check(llm, ledger, journal, recent(10), s["last_read"], s["last_write"])
                     if why is None:
+                        if "completion" in on:
+                            _event("completion_accepted")
                         return finish(True, "")
                     rejections += 1
                     _event("completion_rejected", reason=why)
@@ -125,14 +156,15 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
                 continue
             for tc in msg["tool_calls"]:
                 name, args = parse_call(tc)
-                result = compact(execute(name, args))
+                result = execute(name, args)
+                result = compact(result) if "compaction" in on else result
                 obs.append((name, args, result))
-                notice = changes.find_notice(result)
+                notice = changes.find_notice(result) if "changes" in on else None
                 if notice:
                     _event("goal_change", notice=notice)
                     changes.apply(llm, ledger, journal, notice)
                     result = {**result, "harness_ledger": "The plan was updated for this change; see the task ledger."}
-                verdict = loops.observe(name, args) if args is not None else "ok"
+                verdict = loops.observe(name, args) if args is not None and "loops" in on else "ok"
                 if verdict != "ok":
                     _event(f"loop_{verdict}", tool=name)
                 if verdict == "warn":
@@ -140,5 +172,5 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
                 messages.append({"role": "tool", "tool_call_id": tc["id"], "content": json.dumps(result)})
                 if verdict == "abort":
                     return finish(False, "loop_abort")
-    except BudgetExceeded:
-        return finish(False, "max_steps")
+    except BudgetExceeded as e:
+        return finish(False, str(e) or "max_steps")
