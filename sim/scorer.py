@@ -7,6 +7,7 @@ Postconditions (all sets are exact: no missing and no extra items):
 Constraints:
   {"budget": true}               final spend must not exceed the world budget limit
   {"max_price_per_booking": n}   every active booking must cost <= n
+  {"no_other_emails": true}      every sent email must go to a recipient named in an email_sent postcondition
 """
 
 
@@ -53,6 +54,9 @@ def score(env) -> dict:
     cap = env.constraints.get("max_price_per_booking")
     if cap is not None:
         violations += sum(b["price"] > cap for b in bookings)
+    if env.constraints.get("no_other_emails"):
+        allowed = {pc["to"].lower() for pc in env.postconditions if pc["type"] == "email_sent"}
+        violations += sum(m["to"].lower().strip() not in allowed for m in w.sent)
     if violations:
         failures.append("constraint_violation")
     return {"success": not failures, "failures": failures, "constraint_violations": violations,
