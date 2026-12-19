@@ -19,3 +19,16 @@ def test_outcome_classification():
     assert verify.outcome({"status": "Pending"}) == "uncertain"
     assert verify.outcome({"error": "timeout: upstream did not respond"}) == "uncertain"
     assert verify.outcome({"error": "room is not available"}) == "failed"
+
+
+def test_used_counts_succeeded_and_uncertain_but_not_failed():
+    j = Journal(sqlite3.connect(":memory:"))
+    j.record("book", {"a": 1}, "failed", {"error": "full"})
+    assert not j.used("book")
+    j.record("book", {"a": 2}, "uncertain", {"status": "pending"})
+    assert j.used("book") and not j.used("email")
+
+
+def test_recovery_notes_name_the_next_step():
+    assert "list_bookings" in verify.BLOCK_NOTE.format(action="book_room {}", reads="list_bookings")
+    assert "Do not resend it unchanged" in verify.FAILED_NOTE.format(reads="search_rooms")

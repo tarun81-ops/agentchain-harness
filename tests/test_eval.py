@@ -77,4 +77,6 @@ def test_report_tables():
     s = summarize(df).set_index("mode")
     assert s.loc["harness", "completion_rate"] == 1.0 and s.loc["baseline", "duplicate_side_effects"] == 1
     assert s.loc["baseline", "tokens_per_success"] == 220
+    assert (s.loc["baseline", "pass_at_k"], s.loc["baseline", "pass_hat_k"]) == (1.0, 0.0)  # 1 of 2 seeds
+    assert (s.loc["harness", "pass_at_k"], s.loc["harness", "pass_hat_k"]) == (1.0, 1.0)
     assert paired(df).iloc[0][["harness_only", "both"]].tolist() == [1, 1]

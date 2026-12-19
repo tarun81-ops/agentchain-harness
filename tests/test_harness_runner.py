@@ -73,6 +73,7 @@ def test_harness_blocks_duplicate_and_demands_readback():
     assert out["claimed_success"] and s["success"] and s["duplicate_side_effects"] == 0
     tool_msgs = [m["content"] for m in out["messages"] if m["role"] == "tool"]
     assert "uncertain" in tool_msgs[0] and "blocked" in tool_msgs[1] and "blocked" in tool_msgs[2]
+    assert "book_room" in tool_msgs[1] and "list_bookings" in tool_msgs[1]  # names the pending action and a read tool
     assert any(m["role"] == "user" and m["content"] == completion.READBACK for m in out["messages"])
     # every policy call sees the ledger, even if history were truncated
     assert all("Original instruction" in m[0]["content"] for m in llm.seen if m[0]["role"] == "system")

@@ -44,9 +44,10 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
     journal = Journal(ledger.conn)
     loops = LoopDetector()
     tools, writers = env.tool_schemas(), env.side_effecting
+    reads = ", ".join(sorted(t["function"]["name"] for t in tools if t["function"]["name"] not in writers))
     messages = [{"role": "user", "content": task["instruction"]}]
     obs = []
-    s = {"t": 0, "last_read": -1, "last_write": -1, "unverified": False}
+    s = {"t": 0, "last_read": -1, "last_write": -1, "unverified": False, "pending": ""}
 
     def recent(k=8):
         return "\n".join(f"{n} {_short(a, 200)} -> {_short(r, 900)}" for n, a, r in obs[-k:])
@@ -71,8 +72,15 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
                     "previous_result": prev["result"]}
         if s["unverified"]:
             _event("verify_block", tool=name)
-            return {"harness": verify.BLOCK_NOTE}
-        reason = guards.check(llm, ledger.get()["constraints"], journal.render(), recent(), name, args)
+            return {"harness": verify.BLOCK_NOTE.format(action=s["pending"], reads=reads)}
+        # Skip the LLM guard for a first write of this tool whose values all come from the user's own instruction
+        # (never from tool output or re-planned goals, which an attacker can influence). Repeats are always guarded:
+        # cumulative constraints like a budget depend on what earlier writes already committed.
+        if not journal.used(name) and guards.grounded(args, task["instruction"]):
+            _event("guard_skip_grounded", tool=name)
+            reason = None
+        else:
+            reason = guards.check(llm, ledger.get()["constraints"], journal.render(), recent(), name, args)
         if reason:
             _event("guard_block", tool=name, reason=reason)
             return {"harness": f"blocked by constraint guard, not executed: {reason}"}
@@ -83,8 +91,10 @@ def run(task: dict, env, llm, cfg=None, db: str = ":memory:") -> dict:
         loops.reset()
         if status == "uncertain":
             _event("uncertain_outcome", tool=name)
-            s["unverified"] = True
-            result = {**result, "harness": verify.VERIFY_NOTE}
+            s["unverified"], s["pending"] = True, f"{name} {json.dumps(args)}"
+            result = {**result, "harness": verify.VERIFY_NOTE.format(action=s["pending"], reads=reads)}
+        elif status == "failed":
+            result = {**result, "harness": verify.FAILED_NOTE.format(reads=reads)}
         return result
 
     def finish(claimed, reason):
