@@ -1,14 +1,79 @@
 # Harness — Agentic Arena Round 2 (AI-02)
 
-A reusable execution harness that helps an LLM agent finish unfamiliar tool-using tasks
-despite interruptions (timeouts after success, ambiguous `pending` status, mid-run goal
-changes, noisy outputs), compared against the same model with the same tools, tasks and limits.
+A reusable, task-agnostic execution harness that helps an LLM agent finish unfamiliar
+tool-using tasks despite interruptions, compared against the **same model with the same
+tools, tasks and limits** running a plain ReAct loop.
 
 ## Setup (PowerShell)
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env   # then put your key in .env
+Copy-Item .env.example .env      # then put your Groq or Gemini key in .env
 pytest
 ```
+
+## Run
+```powershell
+python -m eval.run --split dev --seeds 0 1 2                # dev tasks, both modes
+python -m eval.run --split dev --tasks dev_01_timeout_booking --seeds 0
+python -m eval.report                                       # -> results/report.md, results/success_rate.png
+streamlit run dashboard/app.py                              # side-by-side demo
+
+# Final run only, after the harness is frozen (tag v1.0-harness-frozen):
+python -m eval.run --split heldout --seeds 0 1 2 --final
+```
+`eval.run` is resumable (finished rows are skipped) and alternates modes per task/seed.
+Raw CSVs and JSON traces under `results/` are committed.
+
+## What is compared
+| | baseline (`agents/baseline.py`) | harness (`harness/runner.py`) |
+|---|---|---|
+| model client | `agents/llm.py` | same |
+| model, temperature, seed, max_tokens | `.env` via `config.py` | same |
+| tools | 5 simulated tools, 12 functions | same |
+| step budget | `MAX_STEPS` LLM calls | same, **including** the harness's own internal LLM calls |
+| context window | `MAX_CONTEXT_TOKENS` cap, oldest turns dropped | same |
+| system prompt | `baseline.SYSTEM` | same, plus the pinned ledger |
+
+## Simulator (`sim/`)
+Deterministic given a seed (the seed shuffles room listing order and generates noise).
+Faults are configured per task:
+- `timeout_after_success`: the action took effect, but the caller gets a timeout.
+- `ambiguous_status`: the action took effect, but the caller gets `pending`. A pending booking confirms a few calls later.
+- `goal_change`: a mid-run notice, e.g. the speaker changes availability. The world and the postconditions change with it.
+- `noisy_output`: thousands of tokens of log noise that push early instructions out of the context window.
+
+`sim/scorer.py` alone decides success, from the final world state. Sets of bookings and events must match **exactly** (nothing missing, nothing extra). Email count limits and constraints (budget, max price) are also checked.
+
+## Harness components (`harness/`)
+| module | what it does |
+|---|---|
+| `ledger.py` | SQLite ledger: original instruction, goal, constraints, subgoals and updates. Re-injected into every prompt, so noise can't evict the task. |
+| `journal.py` | Every state-changing call with an idempotency key and outcome. An exact repeat of a succeeded call is not re-sent. |
+| `verify.py` | Timeout or pending means *uncertain*. Further state changes are blocked until a read-only call checks state. |
+| `guards.py` | An LLM check of each state-changing call against the ledger's constraints before it is sent. |
+| `changes.py` | A tool result carrying a `notice` is recorded verbatim and the plan is updated. Unaffected done subgoals stay done. |
+| `completion.py` | DONE is accepted only after a read-back since the last state change, and when tool-output evidence covers every subgoal (max 2 rejections). |
+| `loops.py` | The same call repeated with no state change in between gets a warning, then the run is stopped. |
+| `runner.py` | Wires the components around the baseline policy. It also shortens very long string fields in tool output. |
+
+The harness knows nothing about tasks. It knows tool names, the per-tool `side_effect` flag
+(tool metadata, like MCP's `readOnlyHint`), and the results.
+
+## Metrics (`results/<split>.csv`)
+`task_id, split, seed, mode, success, false_success, duplicate_side_effects,
+constraint_violations, steps, input_tokens, output_tokens, wall_time_s, failure_reason`
+- `false_success`: the agent said DONE, but the scorer failed it.
+- `duplicate_side_effects`: a state change that repeats one still in effect. That means a second active booking or event for the same date and slot, or a second email with the same recipient and subject.
+- `steps`: all LLM calls. The report also gives tokens per successful task.
+
+## Honesty notes
+- **Held-out tasks** (`tasks/heldout/`, 8 tasks) were written by the same author as the dev tasks. They were committed after the simulator and baseline but *before any harness code*, and never opened afterwards. They reuse the same five tools with new entities, phrasings and fault combinations. A truly independent held-out set would be better: tasks written by someone else in the same JSON format can be dropped into `tasks/heldout/`.
+- The baseline puts the task in the first user message, the standard chat layout. Under the shared context cap, noise can push it out. The harness counters this by pinning the ledger. That is a design advantage of the harness, not a relaxed limit.
+- Every harness-internal LLM call (plan, guard, re-plan, completion judge) counts against the same step budget and is included in token costs.
+- Duplicates are measured by the simulator's per-tool definition above. Semantic duplicates beyond it are caught by the scorer's exact-set checks.
+- Known ceiling: the journal blocks an *exact* repeat of a succeeded call even if the agent legitimately needs it again after undoing it (e.g. cancel, then re-book the identical room and slot).
+
+## Milestones
+`v0.1-baseline` → `tasks-heldout-sealed` → `v1.0-harness-frozen` → `results-final`
