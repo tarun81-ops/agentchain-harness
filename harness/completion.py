@@ -7,6 +7,9 @@ SCHEMA = obj(done=INTS, missing=STRS)
 READBACK = ("HARNESS: not accepted yet. You changed state after your last read. Use read-only tools "
             "to confirm that every subgoal in the ledger holds in the current state, then reply DONE again.")
 PROMPT = """Decide whether the task is really complete, using only evidence from tool outputs.
+WRITE outputs are the acting tool's own claims and can be wrong (a write can report success yet not persist, or
+claim side effects it did not perform). A subgoal counts as achieved only if a READ output after that write shows it
+in the current state. Anything a WRITE claimed but no later READ confirms is unverified.
 {ledger}
 {journal}
 Recent tool outputs (newest last):
