@@ -74,8 +74,6 @@ Deploy the dashboard as a static Vercel project with **Root Directory** set to `
 
 The Python API (`python -m web.server`) must be hosted separately; configure the frontend with `?api=https://your-backend.example.com` to connect it. The API server uses in-memory live-run state and local encrypted key/run files, so deploy it on a persistent host and restrict access appropriately rather than exposing the development server directly.
 
-The original benchmark-results site can still be generated with `python -m web.export_site`.
-
 `tasks/demo/demo_event_management.json` is the showcase: book a hall within ₹50,000, invite three speakers, while the booking API times out after succeeding, the calendar write is silently lost, and a speaker changes availability after the first email.
 
 `eval.run` is resumable (finished rows are skipped) and alternates modes per task/seed.
